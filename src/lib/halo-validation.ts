@@ -1,0 +1,259 @@
+import type { HaloConfig } from "./halo-config";
+
+export type CheckStatus = "ok" | "warning" | "error";
+
+export interface ValidationCheck {
+  id: string;
+  status: CheckStatus;
+  label: string;
+  detail: string;
+}
+
+export interface ValidationResult {
+  checks: ValidationCheck[];
+  errorCount: number;
+  warningCount: number;
+  canExport: boolean;
+  summary: string;
+}
+
+export function isValidParallelismPairing(
+  ep: number,
+  cp: number,
+  tp: number,
+  pp: number,
+): { valid: boolean; active: string[] } {
+  const hasEP = ep > 1;
+  const hasCP = cp > 1;
+  const hasTP = tp > 1;
+  const hasPP = pp > 1;
+
+  const active: string[] = [];
+  if (hasEP) active.push(`EP${ep}`);
+  if (hasCP) active.push(`CP${cp}`);
+  if (hasTP) active.push(`TP${tp}`);
+  if (hasPP) active.push(`PP${pp}`);
+
+  if (active.length <= 1) return { valid: true, active };
+
+  // Valid multi-axis pairings in Halo:
+  // - EP combines with CP or TP (not both)
+  // - PP combines with EP or ETP (EP + TP)
+  if (!hasPP) {
+    if (hasEP && hasCP && !hasTP) return { valid: true, active };
+    if (hasEP && hasTP && !hasCP) return { valid: true, active };
+    return { valid: false, active };
+  }
+
+  // hasPP is true
+  if (hasEP && !hasCP) {
+    // PP + EP or PP + ETP (EP + TP)
+    return { valid: true, active };
+  }
+  return { valid: false, active };
+}
+
+export function validateHaloConfig(config: HaloConfig): ValidationResult {
+  const checks: ValidationCheck[] = [];
+
+  // 1. Model path required
+  const hasModelPath = config.model_name_or_path.trim().length > 0;
+  if (!hasModelPath) {
+    checks.push({
+      id: "model_path",
+      status: "error",
+      label: "Model path required",
+      detail: "Set model_name_or_path (e.g. zai-org/GLM-4.7-Flash). Export is disabled until set.",
+    });
+  } else {
+    checks.push({
+      id: "model_path",
+      status: "ok",
+      label: "Model checkpoint set",
+      detail: config.model_name_or_path.trim(),
+    });
+  }
+
+  // 2. Expert parallelism divisibility vs GPU count
+  const ep = config.expert_parallel_size;
+  const gpus = config.gpu_count;
+  if (!Number.isInteger(ep) || ep < 1) {
+    checks.push({
+      id: "ep_divisibility",
+      status: "error",
+      label: "Invalid expert_parallel_size",
+      detail: "expert_parallel_size must be an integer ≥ 1.",
+    });
+  } else if (ep > gpus || gpus % ep !== 0) {
+    checks.push({
+      id: "ep_divisibility",
+      status: "warning",
+      label: "EP does not divide GPU count",
+      detail: `expert_parallel_size (${ep}) must be ≤ ${gpus} GPUs and divide ${gpus} evenly.`,
+    });
+  } else {
+    checks.push({
+      id: "ep_divisibility",
+      status: "ok",
+      label: "Expert parallelism fits GPU count",
+      detail: `EP=${ep} evenly divides ${gpus} ${config.gpu_type} GPU${gpus === 1 ? "" : "s"}.`,
+    });
+  }
+
+  // 3. Parallelism pairings
+  const pairing = isValidParallelismPairing(
+    config.expert_parallel_size,
+    config.context_parallel_size,
+    config.tensor_parallel_size,
+    config.pipeline_parallel_size,
+  );
+  if (!pairing.valid) {
+    checks.push({
+      id: "parallelism_pairing",
+      status: "error",
+      label: `Invalid parallelism pairing (${pairing.active.join(" + ")})`,
+      detail: "EP combines with CP or TP; PP combines with EP or ETP (EP+TP). Other pairings are rejected.",
+    });
+  } else {
+    checks.push({
+      id: "parallelism_pairing",
+      status: "ok",
+      label: "Parallelism pairing valid",
+      detail: pairing.active.length === 0 ? "Data parallel (DP/FSDP)" : pairing.active.join(" + "),
+    });
+  }
+
+  // Additional GPU divisibility checks for CP / TP / PP
+  const otherAxes = [
+    { key: "context_parallel_size", val: config.context_parallel_size },
+    { key: "tensor_parallel_size", val: config.tensor_parallel_size },
+    { key: "pipeline_parallel_size", val: config.pipeline_parallel_size },
+  ];
+  for (const axis of otherAxes) {
+    if (!Number.isInteger(axis.val) || axis.val < 1) {
+      checks.push({
+        id: `${axis.key}_bounds`,
+        status: "error",
+        label: `Invalid ${axis.key}`,
+        detail: `${axis.key} must be an integer ≥ 1.`,
+      });
+    } else if (axis.val > gpus || gpus % axis.val !== 0) {
+      checks.push({
+        id: `${axis.key}_div`,
+        status: "warning",
+        label: `${axis.key} does not divide GPU count`,
+        detail: `${axis.key} (${axis.val}) must be ≤ ${gpus} GPUs and divide ${gpus} evenly.`,
+      });
+    }
+  }
+
+  // 4. Long context warning
+  if (config.max_length > 16384 && config.context_parallel_size === 1) {
+    checks.push({
+      id: "long_context",
+      status: "warning",
+      label: "Long context — consider context_parallel_size ≥ 2.",
+      detail: `max_length is ${config.max_length.toLocaleString()} with context_parallel_size=1.`,
+    });
+  } else {
+    checks.push({
+      id: "long_context",
+      status: "ok",
+      label: "Sequence length & context parallelism",
+      detail: `max_length=${config.max_length.toLocaleString()}, CP=${config.context_parallel_size}`,
+    });
+  }
+
+  // 5. GRPO requirements
+  if (config.method === "grpo") {
+    const missingEnv = config.environment_type.trim() === "";
+    const missingBackend = config.rollout_backend.trim() === "";
+    if (missingEnv || missingBackend) {
+      const missing = [
+        missingEnv ? "environment_type" : null,
+        missingBackend ? "rollout_backend" : null,
+      ].filter(Boolean);
+      checks.push({
+        id: "grpo_required",
+        status: "error",
+        label: "GRPO configuration incomplete",
+        detail: `Async GRPO requires ${missing.join(" and ")} to be set.`,
+      });
+    } else {
+      checks.push({
+        id: "grpo_required",
+        status: "ok",
+        label: "GRPO environment & rollout ready",
+        detail: `${config.environment_type} via ${config.rollout_backend} (${config.max_turns} turns)`,
+      });
+    }
+    if (config.max_turns < 1 || config.rollout_max_tokens < 1 || config.rollout_temperature < 0) {
+      checks.push({
+        id: "grpo_bounds",
+        status: "error",
+        label: "Invalid GRPO numeric values",
+        detail: "max_turns and rollout_max_tokens must be ≥ 1; rollout_temperature must be ≥ 0.",
+      });
+    }
+  }
+
+  // 6. LoRA / PEFT requirements
+  if (config.method === "lora") {
+    if (config.lora_r <= 0 || config.lora_alpha <= 0 || !Number.isFinite(config.lora_r) || !Number.isFinite(config.lora_alpha)) {
+      checks.push({
+        id: "peft_params",
+        status: "error",
+        label: "Invalid LoRA rank or alpha",
+        detail: "When use_peft is enabled, lora_r and lora_alpha must both be > 0.",
+      });
+    } else {
+      checks.push({
+        id: "peft_params",
+        status: "ok",
+        label: "LoRA adapter parameters valid",
+        detail: `r=${config.lora_r}, alpha=${config.lora_alpha}, dropout=${config.lora_dropout}`,
+      });
+    }
+    if (config.lora_dropout < 0 || config.lora_dropout >= 1) {
+      checks.push({
+        id: "peft_dropout",
+        status: "error",
+        label: "Invalid lora_dropout",
+        detail: "lora_dropout must be in [0, 1).",
+      });
+    }
+  }
+
+  // 7. Training & data numeric bounds
+  const parsedLr = Number(config.learning_rate);
+  if (
+    !Number.isFinite(parsedLr) ||
+    parsedLr <= 0 ||
+    config.per_device_train_batch_size < 1 ||
+    config.gradient_accumulation_steps < 1 ||
+    config.max_length < 1 ||
+    config.num_train_epochs <= 0 ||
+    config.test_size < 0 ||
+    config.test_size >= 1 ||
+    config.warmup_steps < 0 ||
+    config.save_steps < 1
+  ) {
+    checks.push({
+      id: "training_bounds",
+      status: "error",
+      label: "Invalid training hyperparameter",
+      detail: "Check learning_rate (> 0), batch/accum/save_steps (≥ 1), test_size (0–0.99), max_length (≥ 1), and epochs (> 0).",
+    });
+  }
+
+  const errorCount = checks.filter((c) => c.status === "error").length;
+  const warningCount = checks.filter((c) => c.status === "warning").length;
+  const canExport = hasModelPath;
+
+  const summary =
+    errorCount === 0 && warningCount === 0
+      ? "Valid — ready to launch"
+      : `${errorCount} ${errorCount === 1 ? "error" : "errors"}, ${warningCount} ${warningCount === 1 ? "warning" : "warnings"}`;
+
+  return { checks, errorCount, warningCount, canExport, summary };
+}

@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_CONFIG, STARTER_TEMPLATES, type HaloConfig } from "@/lib/halo-config";
+import { isValidParallelismPairing, validateHaloConfig } from "@/lib/halo-validation";
+import { generateHaloYaml, getLaunchCommand } from "@/lib/halo-yaml";
+
+function makeConfig(overrides: Partial<HaloConfig> = {}): HaloConfig {
+  return { ...DEFAULT_CONFIG, ...overrides };
+}
+
+describe("Halo validation rules", () => {
+  it("warns when expert_parallel_size exceeds GPU count or does not divide evenly", () => {
+    const tooLarge = validateHaloConfig(makeConfig({ gpu_count: 4, expert_parallel_size: 8 }));
+    expect(tooLarge.checks.find((c) => c.id === "ep_divisibility")?.status).toBe("warning");
+
+    const nonDivisor = validateHaloConfig(makeConfig({ gpu_count: 8, expert_parallel_size: 3 }));
+    expect(nonDivisor.checks.find((c) => c.id === "ep_divisibility")?.status).toBe("warning");
+
+    const valid = validateHaloConfig(makeConfig({ gpu_count: 8, expert_parallel_size: 8 }));
+    expect(valid.checks.find((c) => c.id === "ep_divisibility")?.status).toBe("ok");
+  });
+
+  it("enforces Halo parallelism pairings (EP+CP, EP+TP, PP+EP, PP+ETP allowed; others rejected)", () => {
+    expect(isValidParallelismPairing(8, 2, 1, 1).valid).toBe(true); // EP + CP
+    expect(isValidParallelismPairing(8, 1, 2, 1).valid).toBe(true); // EP + TP
+    expect(isValidParallelismPairing(4, 1, 1, 2).valid).toBe(true); // PP + EP
+    expect(isValidParallelismPairing(4, 1, 2, 2).valid).toBe(true); // PP + ETP
+
+    expect(isValidParallelismPairing(1, 2, 2, 1).valid).toBe(false); // CP + TP
+    expect(isValidParallelismPairing(4, 2, 2, 1).valid).toBe(false); // EP + CP + TP
+    expect(isValidParallelismPairing(1, 2, 1, 2).valid).toBe(false); // PP + CP
+    expect(isValidParallelismPairing(1, 1, 2, 2).valid).toBe(false); // PP + TP (no EP)
+    expect(isValidParallelismPairing(4, 2, 1, 2).valid).toBe(false); // PP + EP + CP
+
+    const invalid = validateHaloConfig(
+      makeConfig({ gpu_count: 8, expert_parallel_size: 1, context_parallel_size: 2, tensor_parallel_size: 2 }),
+    );
+    expect(invalid.checks.find((c) => c.id === "parallelism_pairing")?.status).toBe("error");
+  });
+
+  it("warns on long context (> 16384) when context_parallel_size is 1", () => {
+    const longCtx = validateHaloConfig(makeConfig({ max_length: 30720, context_parallel_size: 1 }));
+    const check = longCtx.checks.find((c) => c.id === "long_context");
+    expect(check?.status).toBe("warning");
+    expect(check?.label).toBe("Long context — consider context_parallel_size ≥ 2.");
+
+    const withCp2 = validateHaloConfig(makeConfig({ max_length: 30720, context_parallel_size: 2 }));
+    expect(withCp2.checks.find((c) => c.id === "long_context")?.status).toBe("ok");
+  });
+
+  it("requires environment_type and rollout_backend for GRPO", () => {
+    const missing = validateHaloConfig(
+      makeConfig({ method: "grpo", environment_type: "", rollout_backend: "" }),
+    );
+    expect(missing.checks.find((c) => c.id === "grpo_required")?.status).toBe("error");
+
+    const valid = validateHaloConfig(
+      makeConfig({ method: "grpo", environment_type: "react_math", rollout_backend: "vllm" }),
+    );
+    expect(valid.checks.find((c) => c.id === "grpo_required")?.status).toBe("ok");
+  });
+
+  it("requires lora_r > 0 and lora_alpha > 0 when use_peft (LoRA) is enabled", () => {
+    const badR = validateHaloConfig(makeConfig({ method: "lora", lora_r: 0, lora_alpha: 32 }));
+    expect(badR.checks.find((c) => c.id === "peft_params")?.status).toBe("error");
+
+    const badAlpha = validateHaloConfig(makeConfig({ method: "lora", lora_r: 16, lora_alpha: 0 }));
+    expect(badAlpha.checks.find((c) => c.id === "peft_params")?.status).toBe("error");
+
+    const good = validateHaloConfig(makeConfig({ method: "lora", lora_r: 16, lora_alpha: 32 }));
+    expect(good.checks.find((c) => c.id === "peft_params")?.status).toBe("ok");
+  });
+
+  it("errors and disables export when model_name_or_path is empty", () => {
+    const empty = validateHaloConfig(makeConfig({ model_name_or_path: "   " }));
+    expect(empty.checks.find((c) => c.id === "model_path")?.status).toBe("error");
+    expect(empty.canExport).toBe(false);
+  });
+
+  it("formats summary line for valid and invalid configs", () => {
+    const ready = validateHaloConfig(STARTER_TEMPLATES[1]!.config);
+    expect(ready.errorCount).toBe(0);
+    expect(ready.warningCount).toBe(0);
+    expect(ready.summary).toBe("Valid — ready to launch");
+
+    const glm = validateHaloConfig(STARTER_TEMPLATES[0]!.config);
+    expect(glm.errorCount).toBe(0);
+    expect(glm.warningCount).toBe(1);
+    expect(glm.summary).toBe("0 errors, 1 warning");
+  });
+});
+
+describe("Halo YAML and launch command generation", () => {
+  it("emits exact real Halo YAML keys for GLM-4.7-Flash EP8 SFT starter template", () => {
+    const yaml = generateHaloYaml(STARTER_TEMPLATES[0]!.config);
+    expect(yaml).toContain("model_name_or_path: zai-org/GLM-4.7-Flash");
+    expect(yaml).toContain("moe_balancing: bias_update");
+    expect(yaml).toContain("fp32_router: true");
+    expect(yaml).toContain("chat_template: jinja-templates/glm/glm-chat.jinja");
+    expect(yaml).toContain("expert_parallel_size: 8");
+    expect(yaml).toContain("attn_implementation: flash_attention_2");
+    expect(yaml).toContain("packing: true");
+    expect(yaml).toContain("max_length: 30720");
+    expect(yaml).toContain("use_peft: false");
+    expect(yaml).not.toContain("model_family:");
+    expect(yaml).not.toContain("gpu_type:");
+  });
+
+  it("emits GRPO fields and environmental-grpo launch command for Qwen3-4B Async GRPO", () => {
+    const tpl = STARTER_TEMPLATES[2]!.config;
+    const yaml = generateHaloYaml(tpl);
+    expect(yaml).toContain("model_name_or_path: Qwen/Qwen3-4B-Instruct-2507");
+    expect(yaml).toContain("environment_type: react_math");
+    expect(yaml).toContain("max_turns: 10");
+    expect(yaml).toContain("rollout_backend: vllm");
+    expect(yaml).toContain("rollout_temperature: 0.7");
+    expect(yaml).toContain("rollout_max_tokens: 8192");
+    expect(getLaunchCommand(tpl)).toBe(
+      "halo launch environmental-grpo qwen3-4b-instruct-2507-grpo.yaml -n 4",
+    );
+  });
+
+  it("emits sft launch command with GPU count for SFT and LoRA", () => {
+    expect(getLaunchCommand(STARTER_TEMPLATES[1]!.config)).toBe(
+      "halo launch sft gpt-oss-20b-sft.yaml -n 8",
+    );
+    const loraYaml = generateHaloYaml(makeConfig({ method: "lora", lora_r: 16, lora_alpha: 32, lora_dropout: 0.05 }));
+    expect(loraYaml).toContain("use_peft: true");
+    expect(loraYaml).toContain("lora_r: 16");
+    expect(loraYaml).toContain("lora_alpha: 32");
+    expect(loraYaml).toContain("lora_dropout: 0.05");
+  });
+});

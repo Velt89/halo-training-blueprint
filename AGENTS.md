@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Architecture
+
+- Keep Halo config schema/templates (`src/lib/halo-config.ts`), YAML serialization (`src/lib/halo-yaml.ts`), and validation rules (`src/lib/halo-validation.ts`) as pure TypeScript modules separate from UI panels (`src/components/forge/`) so every YAML rule and parallelism constraint stays unit-testable without React.
