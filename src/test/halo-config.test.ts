@@ -114,9 +114,27 @@ describe("Halo YAML and launch command generation", () => {
     expect(yaml).toContain("rollout_backend: vllm");
     expect(yaml).toContain("rollout_temperature: 0.7");
     expect(yaml).toContain("rollout_max_tokens: 8192");
+    expect(yaml).toContain("prompt_field: prompt");
+    expect(yaml).toContain("answer_field: answer");
+    expect(yaml).toContain("test_size: 0.05");
+    expect(yaml).toContain("num_generations: 4");
+    expect(yaml).not.toContain("conversation_field:");
+    expect(yaml).not.toContain("max_length:");
+    expect(yaml).not.toContain("packing:");
+    expect(yaml).not.toContain("max_prompt_length:");
     expect(getLaunchCommand(tpl)).toBe(
       "halo launch environmental-grpo qwen3-4b-instruct-2507-grpo.yaml -n 4",
     );
+  });
+
+  it("emits max_prompt_length for GRPO only when it is set", () => {
+    const withPromptLimit = generateHaloYaml(
+      makeConfig({ method: "grpo", max_prompt_length: 4096 }),
+    );
+    expect(withPromptLimit).toContain("max_prompt_length: 4096");
+
+    const withoutPromptLimit = generateHaloYaml(makeConfig({ method: "grpo" }));
+    expect(withoutPromptLimit).not.toContain("max_prompt_length:");
   });
 
   it("emits sft launch command with GPU count for SFT and LoRA", () => {

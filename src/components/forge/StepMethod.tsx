@@ -268,6 +268,47 @@ export function StepMethod({ config, onChange }: StepMethodProps) {
         {config.method === "grpo" && (
           <div className="space-y-3 rounded-md border border-primary/35 bg-surface-inset/80 p-3">
             <div className="font-mono text-xs font-medium text-primary">Async GRPO rollout</div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="prompt-field" className="forge-label font-mono">
+                  prompt_field
+                </Label>
+                <Input
+                  id="prompt-field"
+                  value={config.prompt_field}
+                  onChange={(e) => onChange({ prompt_field: e.target.value })}
+                  className="h-9 bg-surface-inset font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="answer-field" className="forge-label font-mono">
+                  answer_field
+                </Label>
+                <Input
+                  id="answer-field"
+                  value={config.answer_field}
+                  onChange={(e) => onChange({ answer_field: e.target.value })}
+                  className="h-9 bg-surface-inset font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="max-prompt-length" className="forge-label font-mono">
+                  max_prompt_length <span className="text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  id="max-prompt-length"
+                  type="number"
+                  min={1}
+                  step={128}
+                  value={config.max_prompt_length ?? ""}
+                  onChange={(e) => {
+                    const n = Number.parseInt(e.target.value, 10);
+                    onChange({ max_prompt_length: Number.isNaN(n) ? null : n });
+                  }}
+                  className="h-9 bg-surface-inset font-mono text-xs"
+                />
+              </div>
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="environment-type" className="forge-label font-mono">
@@ -319,7 +360,7 @@ export function StepMethod({ config, onChange }: StepMethodProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="max-turns" className="forge-label font-mono">
                   max_turns
@@ -368,6 +409,23 @@ export function StepMethod({ config, onChange }: StepMethodProps) {
                   onChange={(e) => {
                     const n = Number.parseInt(e.target.value, 10);
                     onChange({ rollout_max_tokens: Number.isNaN(n) ? 0 : n });
+                  }}
+                  className="h-9 bg-surface-inset font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="num-generations" className="forge-label font-mono">
+                  num_generations
+                </Label>
+                <Input
+                  id="num-generations"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={config.num_generations}
+                  onChange={(e) => {
+                    const n = Number.parseInt(e.target.value, 10);
+                    onChange({ num_generations: Number.isNaN(n) ? 0 : n });
                   }}
                   className="h-9 bg-surface-inset font-mono text-xs"
                 />

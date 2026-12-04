@@ -92,11 +92,22 @@ export function generateHaloYaml(config: HaloConfig): string {
     lines.push("dataset:");
     lines.push(`  - ${formatYamlString(config.dataset)}`);
   }
-  lines.push(`conversation_field: ${formatYamlString(config.conversation_field)}`);
-  lines.push(`test_size: ${config.test_size}`);
-  lines.push(`max_length: ${config.max_length}`);
-  lines.push(`packing: ${config.packing ? "true" : "false"}`);
-  lines.push(`num_train_epochs: ${formatFloat(config.num_train_epochs)}`);
+  if (config.method === "grpo") {
+    lines.push(`prompt_field: ${formatYamlString(config.prompt_field)}`);
+    lines.push(`answer_field: ${formatYamlString(config.answer_field)}`);
+    lines.push(`test_size: ${config.test_size}`);
+    if (config.max_prompt_length != null) {
+      lines.push(`max_prompt_length: ${config.max_prompt_length}`);
+    }
+    lines.push(`num_train_epochs: ${formatFloat(config.num_train_epochs)}`);
+    lines.push(`num_generations: ${config.num_generations}`);
+  } else {
+    lines.push(`conversation_field: ${formatYamlString(config.conversation_field)}`);
+    lines.push(`test_size: ${config.test_size}`);
+    lines.push(`max_length: ${config.max_length}`);
+    lines.push(`packing: ${config.packing ? "true" : "false"}`);
+    lines.push(`num_train_epochs: ${formatFloat(config.num_train_epochs)}`);
+  }
 
   // Parallelism
   const parallelLines: string[] = [];

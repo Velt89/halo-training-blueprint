@@ -85,6 +85,10 @@ export interface HaloConfig {
   rollout_backend: string;
   rollout_temperature: number;
   rollout_max_tokens: number;
+  prompt_field: string;
+  answer_field: string;
+  num_generations: number;
+  max_prompt_length?: number | null;
 
   // Step 3: Hardware & Parallelism
   gpu_count: GpuCount;
@@ -142,6 +146,9 @@ export const STARTER_TEMPLATES: readonly HaloTemplate[] = [
       rollout_backend: "vllm",
       rollout_temperature: 0.7,
       rollout_max_tokens: 8192,
+      prompt_field: "prompt",
+      answer_field: "answer",
+      num_generations: 4,
       gpu_count: 8,
       gpu_type: "H100",
       expert_parallel_size: 8,
@@ -186,6 +193,9 @@ export const STARTER_TEMPLATES: readonly HaloTemplate[] = [
       rollout_backend: "vllm",
       rollout_temperature: 0.7,
       rollout_max_tokens: 8192,
+      prompt_field: "prompt",
+      answer_field: "answer",
+      num_generations: 4,
       gpu_count: 8,
       gpu_type: "H100",
       expert_parallel_size: 8,
@@ -218,7 +228,7 @@ export const STARTER_TEMPLATES: readonly HaloTemplate[] = [
       method: "grpo",
       dataset: "HuggingFaceH4/ultrachat_200k@train_sft",
       conversation_field: "messages",
-      test_size: 0.01,
+      test_size: 0.05,
       max_length: 8192,
       packing: false,
       num_train_epochs: 1.0,
@@ -230,6 +240,9 @@ export const STARTER_TEMPLATES: readonly HaloTemplate[] = [
       rollout_backend: "vllm",
       rollout_temperature: 0.7,
       rollout_max_tokens: 8192,
+      prompt_field: "prompt",
+      answer_field: "answer",
+      num_generations: 4,
       gpu_count: 4,
       gpu_type: "H100",
       expert_parallel_size: 1,
