@@ -84,6 +84,7 @@
   --color-yaml-comment: var(--yaml-comment);
   --color-yaml-punct: var(--yaml-punct);
   --color-parallel-ep: var(--parallel-ep);
+  --color-parallel-etp: var(--parallel-etp);
   --color-parallel-cp: var(--parallel-cp);
   --color-parallel-tp: var(--parallel-tp);
   --color-parallel-pp: var(--parallel-pp);
@@ -123,6 +124,7 @@
   --yaml-comment: oklch(0.56 0.012 250);
   --yaml-punct: oklch(0.62 0.012 250);
   --parallel-ep: oklch(0.77 0.125 200);
+  --parallel-etp: oklch(0.76 0.14 300);
   --parallel-cp: oklch(0.81 0.155 78);
   --parallel-tp: oklch(0.74 0.155 155);
   --parallel-pp: oklch(0.73 0.16 38);

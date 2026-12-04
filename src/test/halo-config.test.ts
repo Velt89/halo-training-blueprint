@@ -27,22 +27,53 @@ describe("Halo validation rules", () => {
     expect(valid.checks.find((c) => c.id === "ep_divisibility")?.status).toBe("ok");
   });
 
-  it("enforces Halo parallelism pairings (EP+CP, EP+TP, PP+EP, PP+ETP allowed; others rejected)", () => {
-    expect(isValidParallelismPairing(8, 2, 1, 1).valid).toBe(true); // EP + CP
-    expect(isValidParallelismPairing(8, 1, 2, 1).valid).toBe(true); // EP + TP
-    expect(isValidParallelismPairing(4, 1, 1, 2).valid).toBe(true); // PP + EP
-    expect(isValidParallelismPairing(4, 1, 2, 2).valid).toBe(true); // PP + ETP
+  it("accepts only Halo's parallelism pairing allowlist", () => {
+    // Arguments: EP, ETP, CP, TP, PP.
+    expect(isValidParallelismPairing(1, 1, 1, 1, 1).valid).toBe(true); // none
+    expect(isValidParallelismPairing(2, 1, 1, 1, 1).valid).toBe(true); // EP
+    expect(isValidParallelismPairing(1, 2, 1, 1, 1).valid).toBe(true); // ETP
+    expect(isValidParallelismPairing(1, 1, 1, 2, 1).valid).toBe(true); // TP
+    expect(isValidParallelismPairing(1, 1, 2, 1, 1).valid).toBe(true); // CP
+    expect(isValidParallelismPairing(1, 1, 1, 1, 2).valid).toBe(true); // PP
+    expect(isValidParallelismPairing(4, 1, 2, 1, 1).valid).toBe(true); // EP + CP
+    expect(isValidParallelismPairing(4, 1, 1, 2, 1).valid).toBe(true); // EP + TP
+    expect(isValidParallelismPairing(4, 2, 1, 1, 1).valid).toBe(true); // EP + ETP
+    expect(isValidParallelismPairing(4, 1, 1, 1, 2).valid).toBe(true); // PP + EP
+    expect(isValidParallelismPairing(1, 2, 1, 1, 2).valid).toBe(true); // PP + ETP
 
-    expect(isValidParallelismPairing(1, 2, 2, 1).valid).toBe(false); // CP + TP
-    expect(isValidParallelismPairing(4, 2, 2, 1).valid).toBe(false); // EP + CP + TP
-    expect(isValidParallelismPairing(1, 2, 1, 2).valid).toBe(false); // PP + CP
-    expect(isValidParallelismPairing(1, 1, 2, 2).valid).toBe(false); // PP + TP (no EP)
-    expect(isValidParallelismPairing(4, 2, 1, 2).valid).toBe(false); // PP + EP + CP
+    expect(isValidParallelismPairing(1, 1, 2, 2, 1).valid).toBe(false); // CP + TP
+    expect(isValidParallelismPairing(4, 1, 2, 2, 1).valid).toBe(false); // EP + CP + TP
+    expect(isValidParallelismPairing(1, 1, 2, 1, 2).valid).toBe(false); // PP + CP
+    expect(isValidParallelismPairing(1, 1, 1, 2, 2).valid).toBe(false); // PP + TP
+    expect(isValidParallelismPairing(4, 1, 1, 2, 2).valid).toBe(false); // PP + EP + TP
+    expect(isValidParallelismPairing(1, 2, 1, 2, 1).valid).toBe(false); // TP + ETP
+    expect(isValidParallelismPairing(1, 2, 2, 1, 1).valid).toBe(false); // ETP + CP
+  });
 
+  it("rejects EP+TP+PP and accepts PP+ETP with EP disabled", () => {
     const invalid = validateHaloConfig(
-      makeConfig({ gpu_count: 8, expert_parallel_size: 1, context_parallel_size: 2, tensor_parallel_size: 2 }),
+      makeConfig({
+        gpu_count: 8,
+        expert_parallel_size: 4,
+        tensor_parallel_size: 2,
+        pipeline_parallel_size: 2,
+      }),
     );
-    expect(invalid.checks.find((c) => c.id === "parallelism_pairing")?.status).toBe("error");
+    const invalidPairing = invalid.checks.find((check) => check.id === "parallelism_pairing");
+    expect(invalidPairing?.status).toBe("error");
+    expect(invalidPairing?.detail).toBe(
+      "Halo supports EP, ETP, TP, CP, PP alone, plus EP+TP, EP+CP, EP+ETP, PP+EP, PP+ETP. Other combinations are rejected.",
+    );
+
+    const valid = validateHaloConfig(
+      makeConfig({
+        gpu_count: 8,
+        expert_parallel_size: 1,
+        expert_tensor_parallel_size: 2,
+        pipeline_parallel_size: 2,
+      }),
+    );
+    expect(valid.checks.find((check) => check.id === "parallelism_pairing")?.status).toBe("ok");
   });
 
   it("warns on long context (> 16384) when context_parallel_size is 1", () => {
@@ -149,7 +180,9 @@ describe("Halo YAML and launch command generation", () => {
     expect(getLaunchCommand(STARTER_TEMPLATES[1]!.config)).toBe(
       "halo launch sft gpt-oss-20b-sft.yaml -n 8",
     );
-    const loraYaml = generateHaloYaml(makeConfig({ method: "lora", lora_r: 16, lora_alpha: 32, lora_dropout: 0.05 }));
+    const loraYaml = generateHaloYaml(
+      makeConfig({ method: "lora", lora_r: 16, lora_alpha: 32, lora_dropout: 0.05 }),
+    );
     expect(loraYaml).toContain("use_peft: true");
     expect(loraYaml).toContain("lora_r: 16");
     expect(loraYaml).toContain("lora_alpha: 32");
@@ -157,9 +190,32 @@ describe("Halo YAML and launch command generation", () => {
   });
 });
 
+describe("expert tensor parallelism", () => {
+  it("defaults to 1 and fills that default when loading an older saved config", () => {
+    expect(DEFAULT_CONFIG.expert_tensor_parallel_size).toBe(1);
+    localStorage.setItem(
+      SAVED_CONFIG_STORAGE_KEY,
+      JSON.stringify({ model_name_or_path: "Qwen/Qwen3-4B-Instruct-2507" }),
+    );
+    expect(loadConfigFromStorage()?.expert_tensor_parallel_size).toBe(1);
+    localStorage.removeItem(SAVED_CONFIG_STORAGE_KEY);
+  });
+
+  it("emits expert_tensor_parallel_size in YAML only when greater than 1", () => {
+    expect(generateHaloYaml(makeConfig())).not.toContain("expert_tensor_parallel_size:");
+    expect(generateHaloYaml(makeConfig({ expert_tensor_parallel_size: 2 }))).toContain(
+      "expert_tensor_parallel_size: 2",
+    );
+  });
+});
+
 describe("attn_implementation values", () => {
   it("offers only the flash-attention values Halo accepts", () => {
-    expect([...ATTN_IMPLEMENTATIONS]).toEqual(["flash_attention_2", "flash_attention_3", "flash_attention_4"]);
+    expect([...ATTN_IMPLEMENTATIONS]).toEqual([
+      "flash_attention_2",
+      "flash_attention_3",
+      "flash_attention_4",
+    ]);
     expect(ATTN_IMPLEMENTATIONS).not.toContain("flash_attention_4_hybrid");
   });
 

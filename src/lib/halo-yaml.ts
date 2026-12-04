@@ -114,6 +114,9 @@ export function generateHaloYaml(config: HaloConfig): string {
   if (config.architecture === "moe" || config.expert_parallel_size > 1) {
     parallelLines.push(`expert_parallel_size: ${config.expert_parallel_size}`);
   }
+  if (config.expert_tensor_parallel_size > 1) {
+    parallelLines.push(`expert_tensor_parallel_size: ${config.expert_tensor_parallel_size}`);
+  }
   if (config.context_parallel_size > 1) {
     parallelLines.push(`context_parallel_size: ${config.context_parallel_size}`);
   }

@@ -28,6 +28,11 @@ interface StepHardwareProps {
 
 const PARALLEL_AXES = [
   { key: "expert_parallel_size", label: "expert_parallel_size", tag: "EP" },
+  {
+    key: "expert_tensor_parallel_size",
+    label: "expert_tensor_parallel_size (ETP)",
+    tag: "ETP",
+  },
   { key: "context_parallel_size", label: "context_parallel_size", tag: "CP" },
   { key: "tensor_parallel_size", label: "tensor_parallel_size", tag: "TP" },
   { key: "pipeline_parallel_size", label: "pipeline_parallel_size", tag: "PP" },

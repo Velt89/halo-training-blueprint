@@ -105,6 +105,7 @@ export interface HaloConfig {
   gpu_count: GpuCount;
   gpu_type: GpuType;
   expert_parallel_size: number;
+  expert_tensor_parallel_size: number;
   context_parallel_size: number;
   tensor_parallel_size: number;
   pipeline_parallel_size: number;
@@ -163,6 +164,7 @@ export const STARTER_TEMPLATES: readonly HaloTemplate[] = [
       gpu_count: 8,
       gpu_type: "H100",
       expert_parallel_size: 8,
+      expert_tensor_parallel_size: 1,
       context_parallel_size: 1,
       tensor_parallel_size: 1,
       pipeline_parallel_size: 1,
@@ -210,6 +212,7 @@ export const STARTER_TEMPLATES: readonly HaloTemplate[] = [
       gpu_count: 8,
       gpu_type: "H100",
       expert_parallel_size: 8,
+      expert_tensor_parallel_size: 1,
       context_parallel_size: 1,
       tensor_parallel_size: 1,
       pipeline_parallel_size: 1,
@@ -257,6 +260,7 @@ export const STARTER_TEMPLATES: readonly HaloTemplate[] = [
       gpu_count: 4,
       gpu_type: "H100",
       expert_parallel_size: 1,
+      expert_tensor_parallel_size: 1,
       context_parallel_size: 1,
       tensor_parallel_size: 1,
       pipeline_parallel_size: 1,
@@ -296,7 +300,10 @@ export function loadConfigFromStorage(): HaloConfig | null {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
     const merged = { ...DEFAULT_CONFIG, ...(parsed as Partial<HaloConfig>) };
-    return { ...merged, attn_implementation: normalizeAttnImplementation(merged.attn_implementation) };
+    return {
+      ...merged,
+      attn_implementation: normalizeAttnImplementation(merged.attn_implementation),
+    };
   } catch {
     return null;
   }
@@ -306,7 +313,8 @@ export function normalizeAttnImplementation(value: unknown): AttnImplementation 
   if (typeof value === "string") {
     const mapped = LEGACY_ATTN_IMPLEMENTATIONS[value];
     if (mapped) return mapped;
-    if ((ATTN_IMPLEMENTATIONS as readonly string[]).includes(value)) return value as AttnImplementation;
+    if ((ATTN_IMPLEMENTATIONS as readonly string[]).includes(value))
+      return value as AttnImplementation;
   }
   return DEFAULT_CONFIG.attn_implementation;
 }

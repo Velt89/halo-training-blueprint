@@ -17,40 +17,42 @@ export interface ValidationResult {
   summary: string;
 }
 
+const VALID_PARALLELISM_PAIRINGS: readonly (readonly string[])[] = [
+  [],
+  ["EP"],
+  ["ETP"],
+  ["TP"],
+  ["CP"],
+  ["PP"],
+  ["EP", "TP"],
+  ["EP", "CP"],
+  ["EP", "ETP"],
+  ["PP", "EP"],
+  ["PP", "ETP"],
+];
+
 export function isValidParallelismPairing(
   ep: number,
+  etp: number,
   cp: number,
   tp: number,
   pp: number,
 ): { valid: boolean; active: string[] } {
-  const hasEP = ep > 1;
-  const hasCP = cp > 1;
-  const hasTP = tp > 1;
-  const hasPP = pp > 1;
+  const axes = [
+    { name: "EP", value: ep },
+    { name: "ETP", value: etp },
+    { name: "CP", value: cp },
+    { name: "TP", value: tp },
+    { name: "PP", value: pp },
+  ];
+  const activeAxes = new Set(axes.filter((axis) => axis.value > 1).map((axis) => axis.name));
+  const active = axes.filter((axis) => axis.value > 1).map((axis) => `${axis.name}${axis.value}`);
+  const valid = VALID_PARALLELISM_PAIRINGS.some(
+    (pairing) =>
+      pairing.length === activeAxes.size && pairing.every((axis) => activeAxes.has(axis)),
+  );
 
-  const active: string[] = [];
-  if (hasEP) active.push(`EP${ep}`);
-  if (hasCP) active.push(`CP${cp}`);
-  if (hasTP) active.push(`TP${tp}`);
-  if (hasPP) active.push(`PP${pp}`);
-
-  if (active.length <= 1) return { valid: true, active };
-
-  // Valid multi-axis pairings in Halo:
-  // - EP combines with CP or TP (not both)
-  // - PP combines with EP or ETP (EP + TP)
-  if (!hasPP) {
-    if (hasEP && hasCP && !hasTP) return { valid: true, active };
-    if (hasEP && hasTP && !hasCP) return { valid: true, active };
-    return { valid: false, active };
-  }
-
-  // hasPP is true
-  if (hasEP && !hasCP) {
-    // PP + EP or PP + ETP (EP + TP)
-    return { valid: true, active };
-  }
-  return { valid: false, active };
+  return { valid, active };
 }
 
 export function validateHaloConfig(config: HaloConfig): ValidationResult {
@@ -103,6 +105,7 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
   // 3. Parallelism pairings
   const pairing = isValidParallelismPairing(
     config.expert_parallel_size,
+    config.expert_tensor_parallel_size,
     config.context_parallel_size,
     config.tensor_parallel_size,
     config.pipeline_parallel_size,
@@ -112,7 +115,8 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
       id: "parallelism_pairing",
       status: "error",
       label: `Invalid parallelism pairing (${pairing.active.join(" + ")})`,
-      detail: "EP combines with CP or TP; PP combines with EP or ETP (EP+TP). Other pairings are rejected.",
+      detail:
+        "Halo supports EP, ETP, TP, CP, PP alone, plus EP+TP, EP+CP, EP+ETP, PP+EP, PP+ETP. Other combinations are rejected.",
     });
   } else {
     checks.push({
@@ -123,8 +127,9 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
     });
   }
 
-  // Additional GPU divisibility checks for CP / TP / PP
+  // Additional GPU divisibility checks for ETP / CP / TP / PP
   const otherAxes = [
+    { key: "expert_tensor_parallel_size", val: config.expert_tensor_parallel_size },
     { key: "context_parallel_size", val: config.context_parallel_size },
     { key: "tensor_parallel_size", val: config.tensor_parallel_size },
     { key: "pipeline_parallel_size", val: config.pipeline_parallel_size },
@@ -153,14 +158,14 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
       id: "long_context",
       status: "warning",
       label: "Long context — consider context_parallel_size ≥ 2.",
-      detail: `max_length is ${config.max_length.toLocaleString()} with context_parallel_size=1.`,
+      detail: `max_length is ${config.max_length.toLocaleString("en-US")} with context_parallel_size=1.`,
     });
   } else {
     checks.push({
       id: "long_context",
       status: "ok",
       label: "Sequence length & context parallelism",
-      detail: `max_length=${config.max_length.toLocaleString()}, CP=${config.context_parallel_size}`,
+      detail: `max_length=${config.max_length.toLocaleString("en-US")}, CP=${config.context_parallel_size}`,
     });
   }
 
@@ -199,7 +204,12 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
 
   // 6. LoRA / PEFT requirements
   if (config.method === "lora") {
-    if (config.lora_r <= 0 || config.lora_alpha <= 0 || !Number.isFinite(config.lora_r) || !Number.isFinite(config.lora_alpha)) {
+    if (
+      config.lora_r <= 0 ||
+      config.lora_alpha <= 0 ||
+      !Number.isFinite(config.lora_r) ||
+      !Number.isFinite(config.lora_alpha)
+    ) {
       checks.push({
         id: "peft_params",
         status: "error",
@@ -242,7 +252,8 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
       id: "training_bounds",
       status: "error",
       label: "Invalid training hyperparameter",
-      detail: "Check learning_rate (> 0), batch/accum/save_steps (≥ 1), test_size (0–0.99), max_length (≥ 1), and epochs (> 0).",
+      detail:
+        "Check learning_rate (> 0), batch/accum/save_steps (≥ 1), test_size (0–0.99), max_length (≥ 1), and epochs (> 0).",
     });
   }
 

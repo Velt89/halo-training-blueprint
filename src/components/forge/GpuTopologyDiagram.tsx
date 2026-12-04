@@ -9,6 +9,7 @@ export function GpuTopologyDiagram({ config }: GpuTopologyDiagramProps) {
     gpu_count: gpus,
     gpu_type: gpuType,
     expert_parallel_size: ep,
+    expert_tensor_parallel_size: etp,
     context_parallel_size: cp,
     tensor_parallel_size: tp,
     pipeline_parallel_size: pp,
@@ -29,6 +30,7 @@ export function GpuTopologyDiagram({ config }: GpuTopologyDiagramProps) {
 
   const activeAxes = [
     ep > 1 ? { key: "EP", label: `Experts ÷${ep}`, colorClass: "bg-parallel-ep" } : null,
+    etp > 1 ? { key: "ETP", label: `Expert tensors ÷${etp}`, colorClass: "bg-parallel-etp" } : null,
     cp > 1 ? { key: "CP", label: `Context ÷${cp}`, colorClass: "bg-parallel-cp" } : null,
     tp > 1 ? { key: "TP", label: `Tensors ÷${tp}`, colorClass: "bg-parallel-tp" } : null,
     pp > 1 ? { key: "PP", label: `Stages ÷${pp}`, colorClass: "bg-parallel-pp" } : null,
@@ -65,14 +67,15 @@ export function GpuTopologyDiagram({ config }: GpuTopologyDiagramProps) {
       <div
         className={`grid gap-1.5 ${gridCols}`}
         role="img"
-        aria-label={`GPU layout across ${gpus} ${gpuType} GPUs with EP=${ep}, CP=${cp}, TP=${tp}, PP=${pp}`}
+        aria-label={`GPU layout across ${gpus} ${gpuType} GPUs with EP=${ep}, ETP=${etp}, CP=${cp}, TP=${tp}, PP=${pp}`}
       >
         {Array.from({ length: gpus }, (_, idx) => {
           const epRank = idx % Math.max(1, ep);
+          const etpRank = idx % Math.max(1, etp);
           const tpRank = idx % Math.max(1, tp);
           const cpRank = Math.floor(idx / Math.max(1, tp)) % Math.max(1, cp);
           const ppStage = Math.floor((idx * Math.max(1, pp)) / gpus);
-          const hasAnyParallel = ep > 1 || cp > 1 || tp > 1 || pp > 1;
+          const hasAnyParallel = ep > 1 || etp > 1 || cp > 1 || tp > 1 || pp > 1;
 
           return (
             <div
@@ -87,6 +90,11 @@ export function GpuTopologyDiagram({ config }: GpuTopologyDiagramProps) {
                 {ep > 1 && (
                   <span className="rounded-xs border border-parallel-ep/40 bg-parallel-ep/15 px-1 py-0.5 text-parallel-ep">
                     E{epRank}
+                  </span>
+                )}
+                {etp > 1 && (
+                  <span className="rounded-xs border border-parallel-etp/40 bg-parallel-etp/15 px-1 py-0.5 text-parallel-etp">
+                    ET{etpRank}
                   </span>
                 )}
                 {cp > 1 && (
