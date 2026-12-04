@@ -120,6 +120,41 @@ describe("Halo validation rules", () => {
     expect(valid.errorCount).toBe(0);
   });
 
+  it("rejects expert parallelism on dense models and omits dense EP from YAML", () => {
+    const dense = validateHaloConfig(
+      makeConfig({ architecture: "dense", expert_parallel_size: 8 }),
+    );
+    const denseCheck = dense.checks.find((check) => check.id === "expert_parallelism_requires_moe");
+    expect(denseCheck?.status).toBe("error");
+    expect(denseCheck?.label).toBe("Expert parallelism needs a MoE model");
+    expect(denseCheck?.detail).toBe(
+      "Set expert_parallel_size and expert_tensor_parallel_size to 1, or switch Architecture to MoE.",
+    );
+
+    const denseWithEtp = validateHaloConfig(
+      makeConfig({
+        architecture: "dense",
+        expert_parallel_size: 1,
+        expert_tensor_parallel_size: 2,
+      }),
+    );
+    expect(
+      denseWithEtp.checks.find((check) => check.id === "expert_parallelism_requires_moe")?.status,
+    ).toBe("error");
+
+    const moe = validateHaloConfig(makeConfig({ architecture: "moe", expert_parallel_size: 8 }));
+    expect(moe.checks.find((check) => check.id === "expert_parallelism_requires_moe")).toBe(
+      undefined,
+    );
+
+    expect(
+      generateHaloYaml(makeConfig({ architecture: "dense", expert_parallel_size: 8 })),
+    ).not.toContain("expert_parallel_size:");
+    expect(
+      generateHaloYaml(makeConfig({ architecture: "moe", expert_parallel_size: 8 })),
+    ).toContain("expert_parallel_size: 8");
+  });
+
   it("warns on long context (> 16384) when context_parallel_size is 1", () => {
     const longCtx = validateHaloConfig(makeConfig({ max_length: 30720, context_parallel_size: 1 }));
     const check = longCtx.checks.find((c) => c.id === "long_context");

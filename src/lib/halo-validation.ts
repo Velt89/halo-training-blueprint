@@ -76,7 +76,21 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
     });
   }
 
-  // 2. Expert parallelism divisibility vs GPU count
+  // 2. Expert parallelism requires routed experts
+  if (
+    config.architecture === "dense" &&
+    (config.expert_parallel_size > 1 || config.expert_tensor_parallel_size > 1)
+  ) {
+    checks.push({
+      id: "expert_parallelism_requires_moe",
+      status: "error",
+      label: "Expert parallelism needs a MoE model",
+      detail:
+        "Set expert_parallel_size and expert_tensor_parallel_size to 1, or switch Architecture to MoE.",
+    });
+  }
+
+  // 3. Expert parallelism divisibility vs GPU count
   const ep = config.expert_parallel_size;
   const gpus = config.gpu_count;
   if (!Number.isInteger(ep) || ep < 1) {

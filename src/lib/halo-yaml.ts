@@ -111,7 +111,7 @@ export function generateHaloYaml(config: HaloConfig): string {
 
   // Parallelism
   const parallelLines: string[] = [];
-  if (config.architecture === "moe" || config.expert_parallel_size > 1) {
+  if (config.architecture === "moe") {
     parallelLines.push(`expert_parallel_size: ${config.expert_parallel_size}`);
   }
   if (config.expert_tensor_parallel_size > 1) {
