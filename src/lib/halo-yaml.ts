@@ -38,7 +38,7 @@ export function getConfigFilename(config: HaloConfig): string {
 
 export function getLaunchCommand(config: HaloConfig): string {
   const filename = getConfigFilename(config);
-  const subcommand = config.method === "grpo" ? "environmental-grpo" : "sft";
+  const subcommand = config.method === "grpo" ? "grpo/environmental" : "sft";
   return `halo launch ${subcommand} ${filename} -n ${config.gpu_count}`;
 }
 

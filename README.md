@@ -20,7 +20,7 @@ AI engineers who want to post-train a model with Halo but don't want to hand-wri
 - Right column:
   - **Live YAML preview** in a monospace code block with syntax highlighting, updating on every control change. Buttons: Copy YAML, Download `.yaml`.
   - **Validation panel** — live checks with green / red / amber status, see rules below.
-  - **Launch command** — monospace block showing e.g. `halo launch sft glm47-sft.yaml -n 8` (or `halo launch environmental-grpo <file> -n 4` for GRPO), with a Copy button. Note under it: "Run inside the Halo Docker container — see whitecircle/halo README."
+  - **Launch command** — monospace block showing e.g. `halo launch sft glm47-sft.yaml -n 8` (or `halo launch grpo/environmental <file> -n 4` for GRPO), with a Copy button. Note under it: "Run inside the Halo Docker container — see whitecircle/halo README."
 
 ## Validation rules (must be implemented, not faked)
 - `expert_parallel_size` must be ≤ GPU count and must divide the GPU count evenly; warn if it doesn't.

@@ -105,7 +105,7 @@ describe("Halo YAML and launch command generation", () => {
     expect(yaml).not.toContain("gpu_type:");
   });
 
-  it("emits GRPO fields and environmental-grpo launch command for Qwen3-4B Async GRPO", () => {
+  it("emits GRPO fields and grpo/environmental launch command for Qwen3-4B Async GRPO", () => {
     const tpl = STARTER_TEMPLATES[2]!.config;
     const yaml = generateHaloYaml(tpl);
     expect(yaml).toContain("model_name_or_path: Qwen/Qwen3-4B-Instruct-2507");
@@ -123,7 +123,7 @@ describe("Halo YAML and launch command generation", () => {
     expect(yaml).not.toContain("packing:");
     expect(yaml).not.toContain("max_prompt_length:");
     expect(getLaunchCommand(tpl)).toBe(
-      "halo launch environmental-grpo qwen3-4b-instruct-2507-grpo.yaml -n 4",
+      "halo launch grpo/environmental qwen3-4b-instruct-2507-grpo.yaml -n 4",
     );
   });
 
