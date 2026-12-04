@@ -76,6 +76,50 @@ describe("Halo validation rules", () => {
     expect(valid.checks.find((check) => check.id === "parallelism_pairing")?.status).toBe("ok");
   });
 
+  it("requires every parallelism axis to fit its pipeline stage", () => {
+    const tooLarge = validateHaloConfig(
+      makeConfig({ gpu_count: 8, expert_parallel_size: 8, pipeline_parallel_size: 2 }),
+    );
+    const stageCheck = tooLarge.checks.find(
+      (check) => check.id === "pipeline_stage_expert_parallel_size",
+    );
+    expect(stageCheck?.status).toBe("error");
+    expect(stageCheck?.label).toBe("Parallelism does not fit pipeline stage");
+    expect(stageCheck?.detail).toContain("expert_parallel_size (8)");
+    expect(stageCheck?.detail).toContain("stage_size (4)");
+
+    const fits = validateHaloConfig(
+      makeConfig({ gpu_count: 8, expert_parallel_size: 4, pipeline_parallel_size: 2 }),
+    );
+    expect(fits.errorCount).toBe(0);
+  });
+
+  it("requires EP to be a multiple of TP when both are active", () => {
+    const invalid = validateHaloConfig(
+      makeConfig({ gpu_count: 16, expert_parallel_size: 4, tensor_parallel_size: 8 }),
+    );
+    const relation = invalid.checks.find((check) => check.id === "ep_tp_relation");
+    expect(relation?.status).toBe("error");
+    expect(relation?.label).toBe("expert_parallel_size must be a multiple of tensor_parallel_size");
+
+    const valid = validateHaloConfig(
+      makeConfig({ gpu_count: 8, expert_parallel_size: 8, tensor_parallel_size: 2 }),
+    );
+    expect(valid.errorCount).toBe(0);
+  });
+
+  it("requires the EP × ETP group to divide the pipeline stage or GPU count", () => {
+    const invalid = validateHaloConfig(
+      makeConfig({ gpu_count: 8, expert_parallel_size: 4, expert_tensor_parallel_size: 4 }),
+    );
+    expect(invalid.checks.find((check) => check.id === "ep_group_fit")?.status).toBe("error");
+
+    const valid = validateHaloConfig(
+      makeConfig({ gpu_count: 8, expert_parallel_size: 4, expert_tensor_parallel_size: 2 }),
+    );
+    expect(valid.errorCount).toBe(0);
+  });
+
   it("warns on long context (> 16384) when context_parallel_size is 1", () => {
     const longCtx = validateHaloConfig(makeConfig({ max_length: 30720, context_parallel_size: 1 }));
     const check = longCtx.checks.find((c) => c.id === "long_context");

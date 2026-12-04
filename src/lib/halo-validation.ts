@@ -127,6 +127,52 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
     });
   }
 
+  // 4. Parallelism composition within the GPU layout
+  const etp = config.expert_tensor_parallel_size;
+  const tp = config.tensor_parallel_size;
+  const pp = config.pipeline_parallel_size;
+  const stageSize = gpus / pp;
+
+  if (pp > 1) {
+    const stageAxes = [
+      { key: "expert_parallel_size", value: ep },
+      { key: "expert_tensor_parallel_size", value: etp },
+      { key: "tensor_parallel_size", value: tp },
+      { key: "context_parallel_size", value: config.context_parallel_size },
+    ];
+    for (const axis of stageAxes) {
+      if (axis.value > stageSize || stageSize % axis.value !== 0) {
+        checks.push({
+          id: `pipeline_stage_${axis.key}`,
+          status: "error",
+          label: "Parallelism does not fit pipeline stage",
+          detail: `${axis.key} (${axis.value}) must divide stage_size (${stageSize}) and be ≤ ${stageSize}.`,
+        });
+      }
+    }
+  }
+
+  if (ep > 1 && tp > 1 && ep % tp !== 0) {
+    checks.push({
+      id: "ep_tp_relation",
+      status: "error",
+      label: "expert_parallel_size must be a multiple of tensor_parallel_size",
+      detail: `expert_parallel_size (${ep}) must be divisible by tensor_parallel_size (${tp}) when both are greater than 1.`,
+    });
+  }
+
+  const epGroupSize = ep * etp;
+  if (ep > 1 && stageSize % epGroupSize !== 0) {
+    checks.push({
+      id: "ep_group_fit",
+      status: "error",
+      label: "EP × ETP does not fit GPU layout",
+      detail: `expert_parallel_size × expert_tensor_parallel_size = ${epGroupSize} must divide ${
+        pp > 1 ? `stage_size (${stageSize})` : `gpu_count (${gpus})`
+      }.`,
+    });
+  }
+
   // Additional GPU divisibility checks for ETP / CP / TP / PP
   const otherAxes = [
     { key: "expert_tensor_parallel_size", val: config.expert_tensor_parallel_size },
