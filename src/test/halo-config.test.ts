@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG, STARTER_TEMPLATES, type HaloConfig } from "@/lib/halo-config";
+import {
+  ATTN_IMPLEMENTATIONS,
+  DEFAULT_CONFIG,
+  SAVED_CONFIG_STORAGE_KEY,
+  STARTER_TEMPLATES,
+  loadConfigFromStorage,
+  normalizeAttnImplementation,
+  type HaloConfig,
+} from "@/lib/halo-config";
 import { isValidParallelismPairing, validateHaloConfig } from "@/lib/halo-validation";
 import { generateHaloYaml, getLaunchCommand } from "@/lib/halo-yaml";
 
@@ -146,5 +154,39 @@ describe("Halo YAML and launch command generation", () => {
     expect(loraYaml).toContain("lora_r: 16");
     expect(loraYaml).toContain("lora_alpha: 32");
     expect(loraYaml).toContain("lora_dropout: 0.05");
+  });
+});
+
+describe("attn_implementation values", () => {
+  it("offers only the flash-attention values Halo accepts", () => {
+    expect([...ATTN_IMPLEMENTATIONS]).toEqual(["flash_attention_2", "flash_attention_3", "flash_attention_4"]);
+    expect(ATTN_IMPLEMENTATIONS).not.toContain("flash_attention_4_hybrid");
+  });
+
+  it("maps the removed flash_attention_4_hybrid onto flash_attention_4", () => {
+    expect(normalizeAttnImplementation("flash_attention_4_hybrid")).toBe("flash_attention_4");
+    expect(normalizeAttnImplementation("flash_attention_3")).toBe("flash_attention_3");
+    expect(normalizeAttnImplementation("flash_attention_4")).toBe("flash_attention_4");
+    expect(normalizeAttnImplementation(undefined)).toBe(DEFAULT_CONFIG.attn_implementation);
+    expect(normalizeAttnImplementation("sdpa")).toBe(DEFAULT_CONFIG.attn_implementation);
+  });
+
+  it("repairs a saved config that still holds flash_attention_4_hybrid on load", () => {
+    localStorage.setItem(
+      SAVED_CONFIG_STORAGE_KEY,
+      JSON.stringify({ ...DEFAULT_CONFIG, attn_implementation: "flash_attention_4_hybrid" }),
+    );
+    const loaded = loadConfigFromStorage();
+    expect(loaded?.attn_implementation).toBe("flash_attention_4");
+    localStorage.removeItem(SAVED_CONFIG_STORAGE_KEY);
+  });
+
+  it("writes flash_attention_4 into the YAML when selected", () => {
+    expect(generateHaloYaml(makeConfig({ attn_implementation: "flash_attention_4" }))).toContain(
+      "attn_implementation: flash_attention_4",
+    );
+    expect(generateHaloYaml(makeConfig({ attn_implementation: "flash_attention_3" }))).toContain(
+      "attn_implementation: flash_attention_3",
+    );
   });
 });

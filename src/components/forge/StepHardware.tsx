@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import {
+  ATTN_IMPLEMENTATIONS,
   GPU_COUNTS,
   GPU_TYPES,
   LR_SCHEDULERS,
@@ -289,12 +290,11 @@ export function StepHardware({ config, onChange }: StepHardwareProps) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="flash_attention_2" className="font-mono text-xs">
-                    flash_attention_2
-                  </SelectItem>
-                  <SelectItem value="flash_attention_4_hybrid" className="font-mono text-xs">
-                    flash_attention_4_hybrid
-                  </SelectItem>
+                  {ATTN_IMPLEMENTATIONS.map((value) => (
+                    <SelectItem key={value} value={value} className="font-mono text-xs">
+                      {value}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

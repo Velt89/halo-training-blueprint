@@ -28,7 +28,18 @@ export type RolloutBackend = "vllm" | "sglang";
 export type GpuCount = 1 | 4 | 8 | 16;
 export type GpuType = "H100" | "B200" | "B300";
 export type ReportTo = "wandb" | "none";
-export type AttnImplementation = "flash_attention_2" | "flash_attention_4_hybrid";
+export type AttnImplementation = "flash_attention_2" | "flash_attention_3" | "flash_attention_4";
+
+export const ATTN_IMPLEMENTATIONS: readonly AttnImplementation[] = [
+  "flash_attention_2",
+  "flash_attention_3",
+  "flash_attention_4",
+];
+
+/** Halo never accepted this key; configs saved before the fix map onto flash_attention_4. */
+const LEGACY_ATTN_IMPLEMENTATIONS: Record<string, AttnImplementation> = {
+  flash_attention_4_hybrid: "flash_attention_4",
+};
 
 export const PRESET_DATASETS = [
   "HuggingFaceH4/ultrachat_200k@train_sft",
@@ -264,7 +275,8 @@ export const STARTER_TEMPLATES: readonly HaloTemplate[] = [
 
 export const DEFAULT_CONFIG: HaloConfig = STARTER_TEMPLATES[0]!.config;
 
-const STORAGE_KEY = "halo-config-forge:saved-config:v1";
+export const SAVED_CONFIG_STORAGE_KEY = "halo-config-forge:saved-config:v1";
+const STORAGE_KEY = SAVED_CONFIG_STORAGE_KEY;
 
 export function saveConfigToStorage(config: HaloConfig): boolean {
   if (typeof window === "undefined") return false;
@@ -283,8 +295,18 @@ export function loadConfigFromStorage(): HaloConfig | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
-    return { ...DEFAULT_CONFIG, ...(parsed as Partial<HaloConfig>) };
+    const merged = { ...DEFAULT_CONFIG, ...(parsed as Partial<HaloConfig>) };
+    return { ...merged, attn_implementation: normalizeAttnImplementation(merged.attn_implementation) };
   } catch {
     return null;
   }
+}
+
+export function normalizeAttnImplementation(value: unknown): AttnImplementation {
+  if (typeof value === "string") {
+    const mapped = LEGACY_ATTN_IMPLEMENTATIONS[value];
+    if (mapped) return mapped;
+    if ((ATTN_IMPLEMENTATIONS as readonly string[]).includes(value)) return value as AttnImplementation;
+  }
+  return DEFAULT_CONFIG.attn_implementation;
 }
