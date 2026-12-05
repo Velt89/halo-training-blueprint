@@ -18,10 +18,20 @@ function makeConfig(overrides: Partial<HaloConfig> = {}): HaloConfig {
 describe("Halo validation rules", () => {
   it("warns when expert_parallel_size exceeds GPU count or does not divide evenly", () => {
     const tooLarge = validateHaloConfig(makeConfig({ gpu_count: 4, expert_parallel_size: 8 }));
-    expect(tooLarge.checks.find((c) => c.id === "ep_divisibility")?.status).toBe("warning");
+    expect(tooLarge.checks.find((c) => c.id === "ep_divisibility")?.status).toBe("error");
+    expect(tooLarge.canExport).toBe(false);
 
     const nonDivisor = validateHaloConfig(makeConfig({ gpu_count: 8, expert_parallel_size: 3 }));
     expect(nonDivisor.checks.find((c) => c.id === "ep_divisibility")?.status).toBe("warning");
+    // EP 3 on 8 GPUs also fails the EP group-fit rule (3 does not divide 8), so it cannot export.
+    expect(nonDivisor.checks.find((c) => c.id === "ep_group_fit")?.status).toBe("error");
+
+    const warningOnly = validateHaloConfig(
+      makeConfig({ max_length: 32768, context_parallel_size: 1 }),
+    );
+    expect(warningOnly.errorCount).toBe(0);
+    expect(warningOnly.warningCount).toBeGreaterThan(0);
+    expect(warningOnly.canExport).toBe(true);
 
     const valid = validateHaloConfig(makeConfig({ gpu_count: 8, expert_parallel_size: 8 }));
     expect(valid.checks.find((c) => c.id === "ep_divisibility")?.status).toBe("ok");
@@ -179,6 +189,7 @@ describe("Halo validation rules", () => {
 
   it("requires lora_r > 0 and lora_alpha > 0 when use_peft (LoRA) is enabled", () => {
     const badR = validateHaloConfig(makeConfig({ method: "lora", lora_r: 0, lora_alpha: 32 }));
+    expect(badR.canExport).toBe(false);
     expect(badR.checks.find((c) => c.id === "peft_params")?.status).toBe("error");
 
     const badAlpha = validateHaloConfig(makeConfig({ method: "lora", lora_r: 16, lora_alpha: 0 }));

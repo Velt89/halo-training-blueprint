@@ -129,10 +129,11 @@ function Index() {
   }, [yaml, flashFlag]);
 
   const handleCopyCommand = useCallback(() => {
+    if (!validation.canExport) return;
     void copyText(launchCommand).then((ok) => {
       if (ok) flashFlag("cmd", setCopiedCmdFeedback);
     });
-  }, [launchCommand, flashFlag]);
+  }, [launchCommand, flashFlag, validation.canExport]);
 
   const handleDownloadYaml = useCallback(() => {
     if (!validation.canExport) return;

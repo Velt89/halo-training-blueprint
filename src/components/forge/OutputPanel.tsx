@@ -51,11 +51,7 @@ export function OutputPanel({
   const yamlLines = yaml.replace(/\n$/, "").split("\n");
 
   const summaryStatus: CheckStatus =
-    validation.errorCount > 0
-      ? "error"
-      : validation.warningCount > 0
-        ? "warning"
-        : "ok";
+    validation.errorCount > 0 ? "error" : validation.warningCount > 0 ? "warning" : "ok";
 
   const summaryToneClass =
     summaryStatus === "error"
@@ -76,13 +72,24 @@ export function OutputPanel({
             <p className="truncate font-mono text-[11px] text-muted-foreground">{filename}</p>
           </div>
           <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={onCopyYaml}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1.5 text-xs"
+              onClick={onCopyYaml}
+            >
               {copiedYamlFeedback ? (
                 <Check className="h-3.5 w-3.5 text-status-ok" />
               ) : (
                 <Copy className="h-3.5 w-3.5" />
               )}
-              <span>{copiedYamlFeedback ? "Copied" : "Copy YAML"}</span>
+              <span>
+                {copiedYamlFeedback
+                  ? "Copied"
+                  : validation.errorCount > 0
+                    ? "Copy YAML (has errors)"
+                    : "Copy YAML"}
+              </span>
             </Button>
             <Button
               variant="default"
@@ -168,6 +175,7 @@ export function OutputPanel({
             variant="outline"
             size="sm"
             className="h-7 gap-1.5 text-xs"
+            disabled={!validation.canExport}
             onClick={onCopyCommand}
           >
             {copiedCmdFeedback ? (

@@ -84,12 +84,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Halo Config Forge" },
       {
         name: "description",
-        content: "Visual builder for valid Halo SFT, LoRA, and Async GRPO post-training YAML configs.",
+        content:
+          "Visual builder for valid Halo SFT, LoRA, and Async GRPO post-training YAML configs.",
       },
       { property: "og:title", content: "Halo Config Forge" },
       {
         property: "og:description",
-        content: "Visual builder for valid Halo SFT, LoRA, and Async GRPO post-training YAML configs.",
+        content:
+          "Visual builder for valid Halo SFT, LoRA, and Async GRPO post-training YAML configs.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

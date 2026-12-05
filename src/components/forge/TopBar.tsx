@@ -121,6 +121,7 @@ export function TopBar({
             variant="secondary"
             size="sm"
             className="h-8 gap-1.5 text-xs"
+            disabled={!canExport}
             onClick={onCopyLaunchCommand}
           >
             {copiedCmdFeedback ? (

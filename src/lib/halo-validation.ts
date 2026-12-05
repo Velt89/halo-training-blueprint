@@ -100,12 +100,19 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
       label: "Invalid expert_parallel_size",
       detail: "expert_parallel_size must be an integer ≥ 1.",
     });
-  } else if (ep > gpus || gpus % ep !== 0) {
+  } else if (ep > gpus) {
+    checks.push({
+      id: "ep_divisibility",
+      status: "error",
+      label: "expert_parallel_size exceeds GPU count",
+      detail: `expert_parallel_size (${ep}) must be ≤ ${gpus} GPUs.`,
+    });
+  } else if (gpus % ep !== 0) {
     checks.push({
       id: "ep_divisibility",
       status: "warning",
       label: "EP does not divide GPU count",
-      detail: `expert_parallel_size (${ep}) must be ≤ ${gpus} GPUs and divide ${gpus} evenly.`,
+      detail: `expert_parallel_size (${ep}) should divide ${gpus} GPUs evenly.`,
     });
   } else {
     checks.push({
@@ -202,12 +209,19 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
         label: `Invalid ${axis.key}`,
         detail: `${axis.key} must be an integer ≥ 1.`,
       });
-    } else if (axis.val > gpus || gpus % axis.val !== 0) {
+    } else if (axis.val > gpus) {
+      checks.push({
+        id: `${axis.key}_div`,
+        status: "error",
+        label: `${axis.key} exceeds GPU count`,
+        detail: `${axis.key} (${axis.val}) must be ≤ ${gpus} GPUs.`,
+      });
+    } else if (gpus % axis.val !== 0) {
       checks.push({
         id: `${axis.key}_div`,
         status: "warning",
         label: `${axis.key} does not divide GPU count`,
-        detail: `${axis.key} (${axis.val}) must be ≤ ${gpus} GPUs and divide ${gpus} evenly.`,
+        detail: `${axis.key} (${axis.val}) should divide ${gpus} GPUs evenly.`,
       });
     }
   }
@@ -319,7 +333,7 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
 
   const errorCount = checks.filter((c) => c.status === "error").length;
   const warningCount = checks.filter((c) => c.status === "warning").length;
-  const canExport = hasModelPath;
+  const canExport = errorCount === 0;
 
   const summary =
     errorCount === 0 && warningCount === 0
