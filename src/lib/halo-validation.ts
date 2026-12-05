@@ -183,15 +183,23 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
   }
 
   const epGroupSize = ep * etp;
-  if (ep > 1 && stageSize % epGroupSize !== 0) {
-    checks.push({
-      id: "ep_group_fit",
-      status: "error",
-      label: "EP × ETP does not fit GPU layout",
-      detail: `expert_parallel_size × expert_tensor_parallel_size = ${epGroupSize} must divide ${
-        pp > 1 ? `stage_size (${stageSize})` : `gpu_count (${gpus})`
-      }.`,
-    });
+  const epGroupTarget = pp > 1 ? `stage_size (${stageSize})` : `gpu_count (${gpus})`;
+  if (ep > 1) {
+    if (epGroupSize > stageSize) {
+      checks.push({
+        id: "ep_group_fit",
+        status: "error",
+        label: "EP × ETP does not fit GPU layout",
+        detail: `expert_parallel_size × expert_tensor_parallel_size = ${epGroupSize} must be ≤ ${epGroupTarget}.`,
+      });
+    } else if (stageSize % epGroupSize !== 0) {
+      checks.push({
+        id: "ep_group_fit",
+        status: "warning",
+        label: "EP × ETP does not divide GPU layout",
+        detail: `expert_parallel_size × expert_tensor_parallel_size = ${epGroupSize} should divide ${epGroupTarget} evenly.`,
+      });
+    }
   }
 
   // Additional GPU divisibility checks for ETP / CP / TP / PP

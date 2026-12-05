@@ -23,8 +23,9 @@ describe("Halo validation rules", () => {
 
     const nonDivisor = validateHaloConfig(makeConfig({ gpu_count: 8, expert_parallel_size: 3 }));
     expect(nonDivisor.checks.find((c) => c.id === "ep_divisibility")?.status).toBe("warning");
-    // EP 3 on 8 GPUs also fails the EP group-fit rule (3 does not divide 8), so it cannot export.
-    expect(nonDivisor.checks.find((c) => c.id === "ep_group_fit")?.status).toBe("error");
+    expect(nonDivisor.checks.find((c) => c.id === "ep_group_fit")?.status).toBe("warning");
+    expect(nonDivisor.errorCount).toBe(0);
+    expect(nonDivisor.canExport).toBe(true);
 
     const warningOnly = validateHaloConfig(
       makeConfig({ max_length: 32768, context_parallel_size: 1 }),
@@ -97,11 +98,14 @@ describe("Halo validation rules", () => {
     expect(stageCheck?.label).toBe("Parallelism does not fit pipeline stage");
     expect(stageCheck?.detail).toContain("expert_parallel_size (8)");
     expect(stageCheck?.detail).toContain("stage_size (4)");
+    expect(tooLarge.checks.find((check) => check.id === "ep_group_fit")?.status).toBe("error");
+    expect(tooLarge.canExport).toBe(false);
 
     const fits = validateHaloConfig(
       makeConfig({ gpu_count: 8, expert_parallel_size: 4, pipeline_parallel_size: 2 }),
     );
     expect(fits.errorCount).toBe(0);
+    expect(fits.canExport).toBe(true);
   });
 
   it("requires EP to be a multiple of TP when both are active", () => {
@@ -118,16 +122,39 @@ describe("Halo validation rules", () => {
     expect(valid.errorCount).toBe(0);
   });
 
-  it("requires the EP × ETP group to divide the pipeline stage or GPU count", () => {
-    const invalid = validateHaloConfig(
+  it("errors when EP × ETP exceeds the stage or GPU count and warns on non-divisors that fit", () => {
+    const exceedsGpus = validateHaloConfig(
       makeConfig({ gpu_count: 8, expert_parallel_size: 4, expert_tensor_parallel_size: 4 }),
     );
-    expect(invalid.checks.find((check) => check.id === "ep_group_fit")?.status).toBe("error");
+    expect(exceedsGpus.checks.find((check) => check.id === "ep_group_fit")?.status).toBe("error");
+    expect(exceedsGpus.canExport).toBe(false);
+
+    const exceedsStage = validateHaloConfig(
+      makeConfig({
+        gpu_count: 8,
+        expert_parallel_size: 4,
+        expert_tensor_parallel_size: 2,
+        pipeline_parallel_size: 2,
+      }),
+    );
+    expect(exceedsStage.checks.find((check) => check.id === "ep_group_fit")?.status).toBe("error");
+    expect(exceedsStage.canExport).toBe(false);
+
+    const fitsNonDivisor = validateHaloConfig(
+      makeConfig({ gpu_count: 8, expert_parallel_size: 3, expert_tensor_parallel_size: 2 }),
+    );
+    expect(fitsNonDivisor.checks.find((check) => check.id === "ep_group_fit")?.status).toBe(
+      "warning",
+    );
+    expect(fitsNonDivisor.errorCount).toBe(0);
+    expect(fitsNonDivisor.canExport).toBe(true);
 
     const valid = validateHaloConfig(
       makeConfig({ gpu_count: 8, expert_parallel_size: 4, expert_tensor_parallel_size: 2 }),
     );
     expect(valid.errorCount).toBe(0);
+    expect(valid.checks.find((check) => check.id === "ep_group_fit")).toBe(undefined);
+    expect(valid.canExport).toBe(true);
   });
 
   it("rejects expert parallelism on dense models and omits dense EP from YAML", () => {
