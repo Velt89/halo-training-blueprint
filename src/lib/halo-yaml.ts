@@ -53,7 +53,9 @@ export function generateHaloYaml(config: HaloConfig): string {
     lines.push(`chat_template: ${formatYamlString(config.chat_template)}`);
   }
   if (config.architecture === "moe") {
-    lines.push(`moe_balancing: ${formatYamlString(config.moe_balancing)}`);
+    if (config.moe_balancing !== "auto") {
+      lines.push(`moe_balancing: ${formatYamlString(config.moe_balancing)}`);
+    }
     if (config.fp32_router) {
       lines.push("fp32_router: true");
     }

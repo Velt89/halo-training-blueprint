@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   ATTN_IMPLEMENTATIONS,
   DEFAULT_CONFIG,
+  MOE_BALANCING_OPTIONS,
   SAVED_CONFIG_STORAGE_KEY,
   STARTER_TEMPLATES,
   loadConfigFromStorage,
   normalizeAttnImplementation,
+  normalizeMoeBalancing,
   type HaloConfig,
 } from "@/lib/halo-config";
 import { isValidParallelismPairing, validateHaloConfig } from "@/lib/halo-validation";
@@ -361,5 +363,42 @@ describe("attn_implementation values", () => {
     expect(generateHaloYaml(makeConfig({ attn_implementation: "flash_attention_3" }))).toContain(
       "attn_implementation: flash_attention_3",
     );
+  });
+});
+
+describe("moe_balancing values", () => {
+  it("offers all five Halo moe_balancing modes in order", () => {
+    expect([...MOE_BALANCING_OPTIONS]).toEqual([
+      "auto",
+      "bias_update",
+      "bias_update_transient",
+      "aux_loss",
+      "none",
+    ]);
+    expect(normalizeMoeBalancing(undefined)).toBe("auto");
+    expect(normalizeMoeBalancing("bias_update_transient")).toBe("bias_update_transient");
+    expect(normalizeMoeBalancing("aux_loss")).toBe("aux_loss");
+  });
+
+  it("omits moe_balancing in YAML when auto and emits it for explicit modes", () => {
+    expect(
+      generateHaloYaml(makeConfig({ architecture: "moe", moe_balancing: "auto" })),
+    ).not.toContain("moe_balancing:");
+
+    for (const mode of ["bias_update", "bias_update_transient", "aux_loss", "none"] as const) {
+      expect(
+        generateHaloYaml(makeConfig({ architecture: "moe", moe_balancing: mode })),
+      ).toContain(`moe_balancing: ${mode}`);
+    }
+  });
+
+  it("uses auto on gpt-oss-20b template and keeps bias_update on GLM-4.7-Flash", () => {
+    const glm = STARTER_TEMPLATES[0]!.config;
+    expect(glm.moe_balancing).toBe("bias_update");
+    expect(generateHaloYaml(glm)).toContain("moe_balancing: bias_update");
+
+    const gptOss = STARTER_TEMPLATES[1]!.config;
+    expect(gptOss.moe_balancing).toBe("auto");
+    expect(generateHaloYaml(gptOss)).not.toContain("moe_balancing:");
   });
 });

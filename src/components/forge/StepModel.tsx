@@ -10,6 +10,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import {
   MODEL_FAMILIES,
+  MOE_BALANCING_OPTIONS,
   type HaloConfig,
   type ModelArchitecture,
   type ModelFamily,
@@ -33,6 +34,7 @@ export function StepModel({ config, onChange }: StepModelProps) {
       architecture: arch,
       expert_parallel_size: arch === "dense" ? 1 : config.expert_parallel_size,
       fp32_router: arch === "dense" ? false : config.fp32_router,
+      ...(config.architecture !== "moe" && arch === "moe" ? { moe_balancing: "auto" as const } : {}),
     });
   }
 
@@ -41,6 +43,7 @@ export function StepModel({ config, onChange }: StepModelProps) {
       architecture: arch,
       expert_parallel_size: arch === "dense" ? 1 : Math.max(1, config.expert_parallel_size),
       fp32_router: arch === "dense" ? false : config.fp32_router,
+      ...(config.architecture !== "moe" && arch === "moe" ? { moe_balancing: "auto" as const } : {}),
     });
   }
 
@@ -152,12 +155,11 @@ export function StepModel({ config, onChange }: StepModelProps) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="bias_update" className="font-mono text-xs">
-                      bias_update
-                    </SelectItem>
-                    <SelectItem value="none" className="font-mono text-xs">
-                      none
-                    </SelectItem>
+                    {MOE_BALANCING_OPTIONS.map((option) => (
+                      <SelectItem key={option} value={option} className="font-mono text-xs">
+                        {option}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

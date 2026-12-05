@@ -23,7 +23,14 @@ export const MODEL_FAMILIES = [
 
 export type ModelFamily = (typeof MODEL_FAMILIES)[number]["id"];
 export type ModelArchitecture = "dense" | "moe";
-export type MoeBalancing = "bias_update" | "none";
+export const MOE_BALANCING_OPTIONS = [
+  "auto",
+  "bias_update",
+  "bias_update_transient",
+  "aux_loss",
+  "none",
+] as const;
+export type MoeBalancing = (typeof MOE_BALANCING_OPTIONS)[number];
 export type TrainingMethod = "sft" | "lora" | "grpo";
 export type RolloutBackend = "vllm" | "sglang";
 export type GpuCount = 1 | 4 | 8 | 16;
@@ -189,7 +196,7 @@ export const STARTER_TEMPLATES: readonly HaloTemplate[] = [
       model_family: "gptoss",
       model_name_or_path: "openai/gpt-oss-20b",
       architecture: "moe",
-      moe_balancing: "bias_update",
+      moe_balancing: "auto",
       fp32_router: false,
       chat_template: "",
       method: "sft",
@@ -237,7 +244,7 @@ export const STARTER_TEMPLATES: readonly HaloTemplate[] = [
       model_family: "qwen3",
       model_name_or_path: "Qwen/Qwen3-4B-Instruct-2507",
       architecture: "dense",
-      moe_balancing: "none",
+      moe_balancing: "auto",
       fp32_router: false,
       chat_template: "",
       method: "grpo",
@@ -300,14 +307,23 @@ export function loadConfigFromStorage(): HaloConfig | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
-    const merged = { ...DEFAULT_CONFIG, ...(parsed as Partial<HaloConfig>) };
+    const parsedObj = parsed as Partial<HaloConfig>;
+    const merged = { ...DEFAULT_CONFIG, ...parsedObj };
     return {
       ...merged,
+      moe_balancing: normalizeMoeBalancing(parsedObj.moe_balancing),
       attn_implementation: normalizeAttnImplementation(merged.attn_implementation),
     };
   } catch {
     return null;
   }
+}
+
+export function normalizeMoeBalancing(value: unknown): MoeBalancing {
+  if (typeof value === "string" && (MOE_BALANCING_OPTIONS as readonly string[]).includes(value)) {
+    return value as MoeBalancing;
+  }
+  return "auto";
 }
 
 export function normalizeAttnImplementation(value: unknown): AttnImplementation {
