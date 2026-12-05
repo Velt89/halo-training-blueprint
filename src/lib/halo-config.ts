@@ -8,6 +8,7 @@ export const MODEL_FAMILIES = [
   { id: "qwen3_next", label: "qwen3_next", defaultArchitecture: "moe" as const },
   { id: "qwen4_exp", label: "qwen4_exp", defaultArchitecture: "moe" as const },
   { id: "mistral4", label: "mistral4", defaultArchitecture: "moe" as const },
+  { id: "ministral3", label: "ministral3", defaultArchitecture: "dense" as const },
   { id: "nemotron_h", label: "nemotron_h", defaultArchitecture: "moe" as const },
   { id: "inkling", label: "inkling", defaultArchitecture: "dense" as const },
   { id: "inkling2", label: "inkling2", defaultArchitecture: "dense" as const },
