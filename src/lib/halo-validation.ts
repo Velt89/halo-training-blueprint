@@ -76,6 +76,27 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
     });
   }
 
+  // 1b. Dataset & SFT/LoRA conversation_field required
+  if (config.dataset.trim() === "") {
+    checks.push({
+      id: "dataset_required",
+      status: "error",
+      label: "Dataset required",
+      detail: "Set dataset (e.g. HuggingFaceH4/ultrachat_200k@train_sft or openai/gsm8k@main).",
+    });
+  }
+  if (
+    (config.method === "sft" || config.method === "lora") &&
+    config.conversation_field.trim() === ""
+  ) {
+    checks.push({
+      id: "conversation_field_required",
+      status: "error",
+      label: "conversation_field required",
+      detail: "Set conversation_field (e.g. messages) for SFT and LoRA datasets.",
+    });
+  }
+
   // 2. Expert parallelism requires routed experts
   if (
     config.architecture === "dense" &&

@@ -234,6 +234,37 @@ describe("Halo validation rules", () => {
     expect(empty.canExport).toBe(false);
   });
 
+  it("errors and blocks export when dataset is empty for any method", () => {
+    for (const method of ["sft", "lora", "grpo"] as const) {
+      const res = validateHaloConfig(makeConfig({ method, dataset: "   " }));
+      const check = res.checks.find((c) => c.id === "dataset_required");
+      expect(check?.status).toBe("error");
+      expect(check?.label).toBe("Dataset required");
+      expect(res.canExport).toBe(false);
+    }
+  });
+
+  it("requires conversation_field for SFT and LoRA but not GRPO", () => {
+    for (const method of ["sft", "lora"] as const) {
+      const res = validateHaloConfig(makeConfig({ method, conversation_field: "  " }));
+      const check = res.checks.find((c) => c.id === "conversation_field_required");
+      expect(check?.status).toBe("error");
+      expect(check?.label).toBe("conversation_field required");
+      expect(res.canExport).toBe(false);
+    }
+
+    const grpo = validateHaloConfig(
+      makeConfig({
+        method: "grpo",
+        architecture: "dense",
+        expert_parallel_size: 1,
+        conversation_field: "",
+      }),
+    );
+    expect(grpo.checks.find((c) => c.id === "conversation_field_required")).toBe(undefined);
+    expect(grpo.canExport).toBe(true);
+  });
+
   it("formats summary line for valid and invalid configs", () => {
     const ready = validateHaloConfig(STARTER_TEMPLATES[1]!.config);
     expect(ready.errorCount).toBe(0);
@@ -269,12 +300,13 @@ describe("Halo YAML and launch command generation", () => {
     const tpl = STARTER_TEMPLATES[2]!.config;
     const yaml = generateHaloYaml(tpl);
     expect(yaml).toContain("model_name_or_path: Qwen/Qwen3-4B-Instruct-2507");
+    expect(yaml).toContain("dataset:\n  - openai/gsm8k@main");
     expect(yaml).toContain("environment_type: react_math");
     expect(yaml).toContain("max_turns: 10");
     expect(yaml).toContain("rollout_backend: vllm");
     expect(yaml).toContain("rollout_temperature: 0.7");
     expect(yaml).toContain("rollout_max_tokens: 8192");
-    expect(yaml).toContain("prompt_field: prompt");
+    expect(yaml).toContain("prompt_field: question");
     expect(yaml).toContain("answer_field: answer");
     expect(yaml).toContain("test_size: 0.05");
     expect(yaml).toContain("num_generations: 4");

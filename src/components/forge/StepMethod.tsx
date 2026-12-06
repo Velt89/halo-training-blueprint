@@ -98,8 +98,14 @@ export function StepMethod({ config, onChange }: StepMethodProps) {
             value={config.dataset}
             onChange={(e) => onChange({ dataset: e.target.value })}
             placeholder="org/dataset@split or custom path"
+            aria-invalid={config.dataset.trim() === ""}
             className="h-9 bg-surface-inset font-mono text-xs"
           />
+          {config.method === "grpo" && (
+            <p className="text-xs text-muted-foreground">
+              GRPO needs a prompt/answer dataset — set prompt_field and answer_field to its columns.
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -111,6 +117,7 @@ export function StepMethod({ config, onChange }: StepMethodProps) {
               id="conversation-field"
               value={config.conversation_field}
               onChange={(e) => onChange({ conversation_field: e.target.value })}
+              aria-invalid={config.method !== "grpo" && config.conversation_field.trim() === ""}
               className="h-9 bg-surface-inset font-mono text-xs"
             />
           </div>
