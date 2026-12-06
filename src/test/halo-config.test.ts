@@ -5,6 +5,7 @@ import {
   MOE_BALANCING_OPTIONS,
   SAVED_CONFIG_STORAGE_KEY,
   STARTER_TEMPLATES,
+  getDefaultAttnForGpuType,
   loadConfigFromStorage,
   normalizeAttnImplementation,
   normalizeMoeBalancing,
@@ -433,6 +434,12 @@ describe("attn_implementation values", () => {
     expect(generateHaloYaml(makeConfig({ attn_implementation: "flash_attention_3" }))).toContain(
       "attn_implementation: flash_attention_3",
     );
+  });
+
+  it("defaults Blackwell GPUs (B200/B300) to flash_attention_4 and H100 to flash_attention_2", () => {
+    expect(getDefaultAttnForGpuType("B200")).toBe("flash_attention_4");
+    expect(getDefaultAttnForGpuType("B300")).toBe("flash_attention_4");
+    expect(getDefaultAttnForGpuType("H100")).toBe("flash_attention_2");
   });
 });
 

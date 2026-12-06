@@ -335,3 +335,7 @@ export function normalizeAttnImplementation(value: unknown): AttnImplementation 
   }
   return DEFAULT_CONFIG.attn_implementation;
 }
+
+export function getDefaultAttnForGpuType(gpuType: GpuType): AttnImplementation {
+  return gpuType === "B200" || gpuType === "B300" ? "flash_attention_4" : "flash_attention_2";
+}

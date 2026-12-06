@@ -13,6 +13,7 @@ import {
   GPU_COUNTS,
   GPU_TYPES,
   LR_SCHEDULERS,
+  getDefaultAttnForGpuType,
   type AttnImplementation,
   type GpuCount,
   type GpuType,
@@ -92,7 +93,12 @@ export function StepHardware({ config, onChange }: StepHardwareProps) {
                     key={gpu}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => onChange({ gpu_type: gpu as GpuType })}
+                    onClick={() =>
+                      onChange({
+                        gpu_type: gpu as GpuType,
+                        attn_implementation: getDefaultAttnForGpuType(gpu as GpuType),
+                      })
+                    }
                     className={
                       active
                         ? "rounded-sm bg-primary font-mono text-xs font-semibold text-primary-foreground transition-colors"
@@ -104,6 +110,10 @@ export function StepHardware({ config, onChange }: StepHardwareProps) {
                 );
               })}
             </div>
+            <p className="text-xs text-muted-foreground">
+              Guides defaults and the diagram. Halo auto-selects kernels at launch — GPU type is not
+              written to YAML.
+            </p>
           </div>
         </div>
 
