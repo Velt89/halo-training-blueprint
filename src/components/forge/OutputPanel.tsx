@@ -76,6 +76,7 @@ export function OutputPanel({
               variant="outline"
               size="sm"
               className="h-7 gap-1.5 text-xs"
+              disabled={!validation.canCopyYaml}
               onClick={onCopyYaml}
             >
               {copiedYamlFeedback ? (

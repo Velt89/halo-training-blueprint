@@ -209,6 +209,23 @@ describe("Halo validation rules", () => {
       makeConfig({ method: "grpo", environment_type: "", rollout_backend: "" }),
     );
     expect(missing.checks.find((c) => c.id === "grpo_required")?.status).toBe("error");
+    expect(missing.canExport).toBe(false);
+
+    localStorage.setItem(
+      SAVED_CONFIG_STORAGE_KEY,
+      JSON.stringify({
+        ...STARTER_TEMPLATES[2]!.config,
+        environment_type: "",
+        rollout_backend: "",
+      }),
+    );
+    const loaded = loadConfigFromStorage();
+    localStorage.removeItem(SAVED_CONFIG_STORAGE_KEY);
+    expect(loaded?.environment_type).toBe("");
+    expect(loaded?.rollout_backend).toBe("");
+    expect(validateHaloConfig(loaded!).checks.find((c) => c.id === "grpo_required")?.status).toBe(
+      "error",
+    );
 
     const valid = validateHaloConfig(
       makeConfig({ method: "grpo", environment_type: "react_math", rollout_backend: "vllm" }),
@@ -232,6 +249,11 @@ describe("Halo validation rules", () => {
     const empty = validateHaloConfig(makeConfig({ model_name_or_path: "   " }));
     expect(empty.checks.find((c) => c.id === "model_path")?.status).toBe("error");
     expect(empty.canExport).toBe(false);
+    expect(empty.canCopyYaml).toBe(false);
+
+    const otherError = validateHaloConfig(makeConfig({ method: "lora", lora_r: 0 }));
+    expect(otherError.canExport).toBe(false);
+    expect(otherError.canCopyYaml).toBe(true);
   });
 
   it("errors and blocks export when dataset is empty for any method", () => {

@@ -123,10 +123,11 @@ function Index() {
   const validation = useMemo(() => validateHaloConfig(config), [config]);
 
   const handleCopyYaml = useCallback(() => {
+    if (!validation.canCopyYaml) return;
     void copyText(yaml).then((ok) => {
       if (ok) flashFlag("yaml", setCopiedYamlFeedback);
     });
-  }, [yaml, flashFlag]);
+  }, [yaml, flashFlag, validation.canCopyYaml]);
 
   const handleCopyCommand = useCallback(() => {
     if (!validation.canExport) return;

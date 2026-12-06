@@ -28,6 +28,8 @@ const METHOD_OPTIONS: { value: TrainingMethod; label: string; hint: string }[] =
   { value: "grpo", label: "Async GRPO", hint: "Multi-turn RL" },
 ];
 
+const UNSET_SELECT_VALUE = "__unset__";
+
 export function StepMethod({ config, onChange }: StepMethodProps) {
   return (
     <section className="forge-panel p-4 sm:p-5" aria-labelledby="step-method-heading">
@@ -322,16 +324,25 @@ export function StepMethod({ config, onChange }: StepMethodProps) {
                   environment_type
                 </Label>
                 <Select
-                  value={config.environment_type}
-                  onValueChange={(v) => onChange({ environment_type: v })}
+                  value={config.environment_type.trim() === "" ? "" : config.environment_type}
+                  onValueChange={(v) =>
+                    onChange({ environment_type: v === UNSET_SELECT_VALUE ? "" : v })
+                  }
                 >
                   <SelectTrigger
                     id="environment-type"
+                    aria-invalid={config.environment_type.trim() === ""}
                     className="h-9 bg-surface-inset font-mono text-xs"
                   >
-                    <SelectValue placeholder="Select environment" />
+                    <SelectValue placeholder="Select…" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem
+                      value={UNSET_SELECT_VALUE}
+                      className="font-mono text-xs text-muted-foreground"
+                    >
+                      Select…
+                    </SelectItem>
                     {GRPO_ENVIRONMENTS.map((env) => (
                       <SelectItem key={env} value={env} className="font-mono text-xs">
                         {env}
@@ -346,16 +357,25 @@ export function StepMethod({ config, onChange }: StepMethodProps) {
                   rollout_backend
                 </Label>
                 <Select
-                  value={config.rollout_backend}
-                  onValueChange={(v) => onChange({ rollout_backend: v })}
+                  value={config.rollout_backend.trim() === "" ? "" : config.rollout_backend}
+                  onValueChange={(v) =>
+                    onChange({ rollout_backend: v === UNSET_SELECT_VALUE ? "" : v })
+                  }
                 >
                   <SelectTrigger
                     id="rollout-backend"
+                    aria-invalid={config.rollout_backend.trim() === ""}
                     className="h-9 bg-surface-inset font-mono text-xs"
                   >
-                    <SelectValue placeholder="Select backend" />
+                    <SelectValue placeholder="Select…" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem
+                      value={UNSET_SELECT_VALUE}
+                      className="font-mono text-xs text-muted-foreground"
+                    >
+                      Select…
+                    </SelectItem>
                     <SelectItem value="vllm" className="font-mono text-xs">
                       vllm
                     </SelectItem>

@@ -14,6 +14,7 @@ export interface ValidationResult {
   errorCount: number;
   warningCount: number;
   canExport: boolean;
+  canCopyYaml: boolean;
   summary: string;
 }
 
@@ -363,11 +364,12 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
   const errorCount = checks.filter((c) => c.status === "error").length;
   const warningCount = checks.filter((c) => c.status === "warning").length;
   const canExport = errorCount === 0;
+  const canCopyYaml = hasModelPath;
 
   const summary =
     errorCount === 0 && warningCount === 0
       ? "Valid — ready to launch"
       : `${errorCount} ${errorCount === 1 ? "error" : "errors"}, ${warningCount} ${warningCount === 1 ? "warning" : "warnings"}`;
 
-  return { checks, errorCount, warningCount, canExport, summary };
+  return { checks, errorCount, warningCount, canExport, canCopyYaml, summary };
 }
