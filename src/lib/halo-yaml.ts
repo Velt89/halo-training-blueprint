@@ -51,6 +51,7 @@ export function generateHaloYaml(config: HaloConfig): string {
   lines.push(`attn_implementation: ${formatYamlString(config.attn_implementation)}`);
   if (config.chat_template.trim() !== "") {
     lines.push(`chat_template: ${formatYamlString(config.chat_template)}`);
+    lines.push("force_chat_template: true");
   }
   if (config.architecture === "moe") {
     if (config.moe_balancing !== "auto") {

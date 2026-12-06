@@ -198,7 +198,7 @@ export const STARTER_TEMPLATES: readonly HaloTemplate[] = [
       architecture: "moe",
       moe_balancing: "auto",
       fp32_router: false,
-      chat_template: "",
+      chat_template: "jinja-templates/gpt-oss/gpt-oss-multiturn.jinja",
       method: "sft",
       dataset: "HuggingFaceH4/ultrachat_200k@train_sft",
       conversation_field: "messages",

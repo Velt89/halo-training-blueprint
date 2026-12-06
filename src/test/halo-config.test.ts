@@ -253,7 +253,9 @@ describe("Halo YAML and launch command generation", () => {
     expect(yaml).toContain("model_name_or_path: zai-org/GLM-4.7-Flash");
     expect(yaml).toContain("moe_balancing: bias_update");
     expect(yaml).toContain("fp32_router: true");
-    expect(yaml).toContain("chat_template: jinja-templates/glm/glm-chat.jinja");
+    expect(yaml).toContain(
+      "chat_template: jinja-templates/glm/glm-chat.jinja\nforce_chat_template: true",
+    );
     expect(yaml).toContain("expert_parallel_size: 8");
     expect(yaml).toContain("attn_implementation: flash_attention_2");
     expect(yaml).toContain("packing: true");
@@ -280,9 +282,23 @@ describe("Halo YAML and launch command generation", () => {
     expect(yaml).not.toContain("max_length:");
     expect(yaml).not.toContain("packing:");
     expect(yaml).not.toContain("max_prompt_length:");
+    expect(yaml).not.toContain("chat_template:");
+    expect(yaml).not.toContain("force_chat_template:");
     expect(getLaunchCommand(tpl)).toBe(
       "halo launch grpo/environmental qwen3-4b-instruct-2507-grpo.yaml -n 4",
     );
+  });
+
+  it("emits chat_template and force_chat_template for gpt-oss-20b and omits both when empty", () => {
+    const gptOssYaml = generateHaloYaml(STARTER_TEMPLATES[1]!.config);
+    expect(gptOssYaml).toContain(
+      "chat_template: jinja-templates/gpt-oss/gpt-oss-multiturn.jinja\nforce_chat_template: true",
+    );
+    expect(gptOssYaml).not.toContain("moe_balancing:");
+
+    const noTemplateYaml = generateHaloYaml(makeConfig({ chat_template: "   " }));
+    expect(noTemplateYaml).not.toContain("chat_template:");
+    expect(noTemplateYaml).not.toContain("force_chat_template:");
   });
 
   it("emits max_prompt_length for GRPO only when it is set", () => {
