@@ -262,7 +262,7 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
       id: "long_context",
       status: "warning",
       label: "Long context — consider context_parallel_size ≥ 2.",
-      detail: `max_length is ${config.max_length.toLocaleString("en-US")} with context_parallel_size=1.`,
+      detail: `max_length is ${config.max_length.toLocaleString("en-US")} with context_parallel_size=1. Halo's GLM-4.7-Flash reference config runs this way on EP8.`,
     });
   } else {
     checks.push({
@@ -340,24 +340,43 @@ export function validateHaloConfig(config: HaloConfig): ValidationResult {
 
   // 7. Training & data numeric bounds
   const parsedLr = Number(config.learning_rate);
+  const invalidTrainingFields: string[] = [];
+  if (!Number.isFinite(parsedLr) || parsedLr <= 0) {
+    invalidTrainingFields.push("learning_rate (must be > 0)");
+  }
   if (
-    !Number.isFinite(parsedLr) ||
-    parsedLr <= 0 ||
-    config.per_device_train_batch_size < 1 ||
-    config.gradient_accumulation_steps < 1 ||
-    config.max_length < 1 ||
-    config.num_train_epochs <= 0 ||
-    config.test_size < 0 ||
-    config.test_size >= 1 ||
-    config.warmup_steps < 0 ||
-    config.save_steps < 1
+    !Number.isFinite(config.per_device_train_batch_size) ||
+    config.per_device_train_batch_size < 1
   ) {
+    invalidTrainingFields.push("per_device_train_batch_size (must be ≥ 1)");
+  }
+  if (
+    !Number.isFinite(config.gradient_accumulation_steps) ||
+    config.gradient_accumulation_steps < 1
+  ) {
+    invalidTrainingFields.push("gradient_accumulation_steps (must be ≥ 1)");
+  }
+  if (!Number.isFinite(config.max_length) || config.max_length < 1) {
+    invalidTrainingFields.push("max_length (must be ≥ 1)");
+  }
+  if (!Number.isFinite(config.num_train_epochs) || config.num_train_epochs <= 0) {
+    invalidTrainingFields.push("num_train_epochs (must be > 0)");
+  }
+  if (!Number.isFinite(config.test_size) || config.test_size < 0 || config.test_size >= 1) {
+    invalidTrainingFields.push("test_size (must be in [0, 1))");
+  }
+  if (!Number.isFinite(config.warmup_steps) || config.warmup_steps < 0) {
+    invalidTrainingFields.push("warmup_steps (must be ≥ 0)");
+  }
+  if (!Number.isFinite(config.save_steps) || config.save_steps < 1) {
+    invalidTrainingFields.push("save_steps (must be ≥ 1)");
+  }
+  if (invalidTrainingFields.length > 0) {
     checks.push({
       id: "training_bounds",
       status: "error",
       label: "Invalid training hyperparameter",
-      detail:
-        "Check learning_rate (> 0), batch/accum/save_steps (≥ 1), test_size (0–0.99), max_length (≥ 1), and epochs (> 0).",
+      detail: `Invalid: ${invalidTrainingFields.join(", ")}.`,
     });
   }
 

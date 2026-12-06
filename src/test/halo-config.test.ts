@@ -200,6 +200,9 @@ describe("Halo validation rules", () => {
     const check = longCtx.checks.find((c) => c.id === "long_context");
     expect(check?.status).toBe("warning");
     expect(check?.label).toBe("Long context — consider context_parallel_size ≥ 2.");
+    expect(check?.detail).toContain(
+      "Halo's GLM-4.7-Flash reference config runs this way on EP8.",
+    );
 
     const withCp2 = validateHaloConfig(makeConfig({ max_length: 30720, context_parallel_size: 2 }));
     expect(withCp2.checks.find((c) => c.id === "long_context")?.status).toBe("ok");
@@ -255,6 +258,15 @@ describe("Halo validation rules", () => {
     const otherError = validateHaloConfig(makeConfig({ method: "lora", lora_r: 0 }));
     expect(otherError.canExport).toBe(false);
     expect(otherError.canCopyYaml).toBe(true);
+  });
+
+  it("lists only the offending fields in the training_bounds error detail", () => {
+    const res = validateHaloConfig(makeConfig({ learning_rate: "0", save_steps: 0 }));
+    const check = res.checks.find((c) => c.id === "training_bounds");
+    expect(check?.status).toBe("error");
+    expect(check?.detail).toBe("Invalid: learning_rate (must be > 0), save_steps (must be ≥ 1).");
+    expect(check?.detail).not.toContain("warmup_steps");
+    expect(res.canExport).toBe(false);
   });
 
   it("errors and blocks export when dataset is empty for any method", () => {

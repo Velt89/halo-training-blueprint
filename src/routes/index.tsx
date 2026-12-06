@@ -121,6 +121,8 @@ function Index() {
   const filename = useMemo(() => getConfigFilename(config), [config]);
   const launchCommand = useMemo(() => getLaunchCommand(config), [config]);
   const validation = useMemo(() => validateHaloConfig(config), [config]);
+  const validationStatus =
+    validation.errorCount > 0 ? "error" : validation.warningCount > 0 ? "warning" : "ok";
 
   const handleCopyYaml = useCallback(() => {
     if (!validation.canCopyYaml) return;
@@ -169,7 +171,11 @@ function Index() {
           <div className="space-y-5 lg:col-span-6 xl:col-span-6">
             <StepModel config={config} onChange={handlePatch} />
             <StepMethod config={config} onChange={handlePatch} />
-            <StepHardware config={config} onChange={handlePatch} />
+            <StepHardware
+              config={config}
+              validationStatus={validationStatus}
+              onChange={handlePatch}
+            />
           </div>
           <div className="lg:col-span-6 xl:col-span-6">
             <OutputPanel

@@ -20,10 +20,12 @@ import {
   type HaloConfig,
   type ReportTo,
 } from "@/lib/halo-config";
+import type { CheckStatus } from "@/lib/halo-validation";
 import { GpuTopologyDiagram } from "./GpuTopologyDiagram";
 
 interface StepHardwareProps {
   config: HaloConfig;
+  validationStatus: CheckStatus;
   onChange: (patch: Partial<HaloConfig>) => void;
 }
 
@@ -39,7 +41,7 @@ const PARALLEL_AXES = [
   { key: "pipeline_parallel_size", label: "pipeline_parallel_size", tag: "PP" },
 ] as const;
 
-export function StepHardware({ config, onChange }: StepHardwareProps) {
+export function StepHardware({ config, validationStatus, onChange }: StepHardwareProps) {
   return (
     <section className="forge-panel p-4 sm:p-5" aria-labelledby="step-hardware-heading">
       <div className="mb-4 flex items-center gap-2.5 border-b border-border pb-3">
@@ -158,7 +160,7 @@ export function StepHardware({ config, onChange }: StepHardwareProps) {
           })}
         </div>
 
-        <GpuTopologyDiagram config={config} />
+        <GpuTopologyDiagram config={config} validationStatus={validationStatus} />
 
         <div className="border-t border-border pt-4">
           <h3 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">

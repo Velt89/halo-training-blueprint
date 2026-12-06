@@ -1,10 +1,18 @@
 import type { HaloConfig } from "@/lib/halo-config";
+import type { CheckStatus } from "@/lib/halo-validation";
 
 interface GpuTopologyDiagramProps {
   config: HaloConfig;
+  validationStatus: CheckStatus;
 }
 
-export function GpuTopologyDiagram({ config }: GpuTopologyDiagramProps) {
+export function GpuTopologyDiagram({ config, validationStatus }: GpuTopologyDiagramProps) {
+  const borderToneClass =
+    validationStatus === "error"
+      ? "border-status-error"
+      : validationStatus === "warning"
+        ? "border-status-warn"
+        : "border-border";
   const {
     gpu_count: gpus,
     gpu_type: gpuType,
@@ -37,7 +45,11 @@ export function GpuTopologyDiagram({ config }: GpuTopologyDiagramProps) {
   ].filter((a): a is NonNullable<typeof a> => a !== null);
 
   return (
-    <div className="rounded-md border border-border bg-surface-inset p-3">
+    <div
+      data-testid="gpu-topology-diagram"
+      data-validation-status={validationStatus}
+      className={`rounded-md border bg-surface-inset p-3 transition-colors ${borderToneClass}`}
+    >
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="font-mono text-xs font-semibold text-foreground">
