@@ -31,4 +31,5 @@ use the editor.
 
 ## Architecture
 
+- Resolve the active template filename once in the page and pass it to launch command generation; this keeps preview, clipboard, and downloads consistent until edits clear template identity.
 - Keep Halo config schema/templates (`src/lib/halo-config.ts`), YAML serialization (`src/lib/halo-yaml.ts`), and validation rules (`src/lib/halo-validation.ts`) as pure TypeScript modules separate from UI panels (`src/components/forge/`) so every YAML rule and parallelism constraint stays unit-testable without React.

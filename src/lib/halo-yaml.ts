@@ -1,4 +1,4 @@
-import type { HaloConfig } from "./halo-config";
+import { STARTER_TEMPLATES, type HaloConfig } from "./halo-config";
 
 function formatYamlString(value: string): string {
   const trimmed = value.trim();
@@ -24,7 +24,9 @@ function formatFloat(value: number, minDecimals = 1): string {
   return value.toFixed(minDecimals);
 }
 
-export function getConfigFilename(config: HaloConfig): string {
+export function getConfigFilename(config: HaloConfig, activeTemplateId: string | null = null): string {
+  const template = STARTER_TEMPLATES.find((item) => item.id === activeTemplateId);
+  if (template) return template.filename;
   const raw = config.model_name_or_path.trim();
   const tail = raw.includes("/") ? (raw.split("/").pop() ?? raw) : raw;
   const slug = tail
@@ -36,8 +38,7 @@ export function getConfigFilename(config: HaloConfig): string {
   return `${base}-${suffix}.yaml`;
 }
 
-export function getLaunchCommand(config: HaloConfig): string {
-  const filename = getConfigFilename(config);
+export function getLaunchCommand(config: HaloConfig, filename = getConfigFilename(config)): string {
   const subcommand = config.method === "grpo" ? "grpo/environmental" : "sft";
   return `halo launch ${subcommand} ${filename} -n ${config.gpu_count}`;
 }

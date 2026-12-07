@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { OutputPanel } from "@/components/forge/OutputPanel";
 import { StepHardware } from "@/components/forge/StepHardware";
 import { StepMethod } from "@/components/forge/StepMethod";
@@ -68,6 +70,7 @@ function Index() {
     STARTER_TEMPLATES[0]?.id ?? null,
   );
   const [hasSavedConfig, setHasSavedConfig] = useState(false);
+  const [showRestoreNotice, setShowRestoreNotice] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
   const [copiedYamlFeedback, setCopiedYamlFeedback] = useState(false);
   const [copiedCmdFeedback, setCopiedCmdFeedback] = useState(false);
@@ -79,6 +82,7 @@ function Index() {
       setHasSavedConfig(true);
       setConfig(saved);
       setActiveTemplateId(null);
+      setShowRestoreNotice(true);
     }
     return () => {
       Object.values(timersRef.current).forEach((id) => window.clearTimeout(id));
@@ -100,6 +104,7 @@ function Index() {
   const handleSelectTemplate = useCallback((template: HaloTemplate) => {
     setConfig({ ...template.config });
     setActiveTemplateId(template.id);
+    setShowRestoreNotice(false);
   }, []);
 
   const handleSave = useCallback(() => {
@@ -118,8 +123,11 @@ function Index() {
   }, []);
 
   const yaml = useMemo(() => generateHaloYaml(config), [config]);
-  const filename = useMemo(() => getConfigFilename(config), [config]);
-  const launchCommand = useMemo(() => getLaunchCommand(config), [config]);
+  const filename = useMemo(
+    () => getConfigFilename(config, activeTemplateId),
+    [config, activeTemplateId],
+  );
+  const launchCommand = useMemo(() => getLaunchCommand(config, filename), [config, filename]);
   const validation = useMemo(() => validateHaloConfig(config), [config]);
   const validationStatus =
     validation.errorCount > 0 ? "error" : validation.warningCount > 0 ? "warning" : "ok";
@@ -165,6 +173,37 @@ function Index() {
         onExportYaml={handleDownloadYaml}
         onCopyLaunchCommand={handleCopyCommand}
       />
+
+      {showRestoreNotice && (
+        <div className="border-b border-border bg-secondary/40" role="status">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-3 px-4 py-2 sm:px-6">
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+              Restored your saved config from this browser.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs"
+              onClick={() => {
+                const glmTemplate = STARTER_TEMPLATES[0];
+                if (glmTemplate) handleSelectTemplate(glmTemplate);
+              }}
+            >
+              Reset to GLM template
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Dismiss restored config notice"
+              title="Dismiss restored config notice"
+              onClick={() => setShowRestoreNotice(false)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-6">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">

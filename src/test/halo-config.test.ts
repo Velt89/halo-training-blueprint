@@ -12,7 +12,7 @@ import {
   type HaloConfig,
 } from "@/lib/halo-config";
 import { isValidParallelismPairing, validateHaloConfig } from "@/lib/halo-validation";
-import { generateHaloYaml, getLaunchCommand } from "@/lib/halo-yaml";
+import { generateHaloYaml, getConfigFilename, getLaunchCommand } from "@/lib/halo-yaml";
 
 function makeConfig(overrides: Partial<HaloConfig> = {}): HaloConfig {
   return { ...DEFAULT_CONFIG, ...overrides };
@@ -314,6 +314,23 @@ describe("Halo validation rules", () => {
 });
 
 describe("Halo YAML and launch command generation", () => {
+  it("uses starter filenames until the active template is cleared by an edit", () => {
+    const glm = STARTER_TEMPLATES[0];
+    if (!glm) throw new Error("GLM starter template missing");
+    expect(getConfigFilename(glm.config, glm.id)).toBe("glm47-flash-ep8-sft.yaml");
+    expect(getLaunchCommand(glm.config, getConfigFilename(glm.config, glm.id))).toBe(
+      "halo launch sft glm47-flash-ep8-sft.yaml -n 8",
+    );
+    expect(getConfigFilename({ ...glm.config, warmup_steps: 33 }, null)).toBe(
+      "glm-4-7-flash-sft.yaml",
+    );
+    for (const template of STARTER_TEMPLATES) {
+      const filename = getConfigFilename(template.config, template.id);
+      expect(filename).toBe(template.filename);
+      expect(getLaunchCommand(template.config, filename)).toContain(` ${template.filename} -n `);
+    }
+  });
+
   it("emits exact real Halo YAML keys for GLM-4.7-Flash EP8 SFT starter template", () => {
     const yaml = generateHaloYaml(STARTER_TEMPLATES[0]!.config);
     expect(yaml).toContain("model_name_or_path: zai-org/GLM-4.7-Flash");
