@@ -8,11 +8,11 @@ Halo post-training runs are driven by a single YAML config — model, dataset, p
 
 **Try it:** https://halo-training-blueprint.lovable.app/
 
+<img width="1920" height="959" alt="Halo Config Forge" src="https://github.com/user-attachments/assets/51a4361b-2d46-4293-9bd0-9667b47d3dbc" />
 
 ## How it works
 
-1. **Model** — Choose from Halo's 20 SFT model families (gptoss, glm4, qwen3, deepseek_v4, ministral3, …), set `model_name_or_path`, and toggle dense/MoE. MoE models reveal `moe_balancing`, `expert_parallel_size`, and `fp32_router`.
-2. **Method** — SFT, LoRA adapter (`use_peft`), or Async GRPO (environment, rollout backend, turns, temperature). Dataset presets plus a custom field; GRPO gets prompt/answer dataset fields.
+1. **Model** — Choose from Halo's 20 SFT model families (gptoss, glm4, qwen3, deepseek_v4, ministral3, …), set `model_name_or_path`, and toggle dense/MoE. MoE models reveal `moe_balancing`, `expert_parallel_size`, and `fp32_router`2. **Method** — SFT, LoRA adapter (`use_peft`), or Async GRPO (environment, rollout backend, turns, temperature). Dataset presets plus a custom field; GRPO gets prompt/answer dataset fields.
 3. **Hardware & parallelism** — GPU count (1/4/8/16) and type, sliders for EP / ETP / CP / TP / PP with a live GPU topology diagram showing how experts, context chunks, tensor slices, and pipeline stages land on your GPUs — then training hyperparameters.
 
 On the right: syntax-highlighted YAML that updates on every change, a validation panel, and the launch command. **Copy YAML**, **Download `.yaml`**, or **Copy launch command** — then run it inside the Halo Docker container:
